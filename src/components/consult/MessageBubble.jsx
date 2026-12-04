@@ -10,6 +10,9 @@ export default function MessageBubble({
   sources,
   sourcesLabel,
   sourcesEmpty,
+  relatedReading,
+  relatedLabel,
+  relatedNote,
   exportable,
   downloadLabel,
   downloadBusy,
@@ -37,7 +40,17 @@ export default function MessageBubble({
   const cardRef = useRef(null)
   const isUser = role === 'user'
   const list = Array.isArray(sources) ? sources : []
+  const related = Array.isArray(relatedReading) ? relatedReading : []
   const body = isUser ? content : stripBibliographySection(content)
+
+  function sourcePrefix(s) {
+    if (s?.evidenceType) return `${s.evidenceType} · `
+    if (s?.kind === 'cochrane') return 'Cochrane · '
+    if (s?.kind === 'europepmc') return 'PMC · '
+    if (s?.kind === 'pubmed') return 'PubMed · '
+    if (s?.kind === 'kb') return '知识库 · '
+    return ''
+  }
 
   useEffect(() => {
     if (openCite) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -99,7 +112,24 @@ export default function MessageBubble({
                 onClick={() => setOpenCite({ n: i + 1, src: s })}
                 title={s.text ? String(s.text).slice(0, 120) : ''}
               >
-                [{i + 1}] {s.kind === 'cochrane' ? 'Cochrane · ' : s.kind === 'europepmc' ? 'PMC · ' : s.kind === 'pubmed' ? 'PubMed · ' : s.kind === 'kb' ? '知识库 · ' : ''}{s.title || s.source || s.book || `来源 ${i + 1}`}
+                [{i + 1}] {sourcePrefix(s)}{s.title || s.source || s.book || `来源 ${i + 1}`}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        {!isUser && related.length > 0 ? (
+          <div className="msg-sources msg-sources--related" aria-label={relatedLabel || '相关阅读'}>
+            <span className="msg-sources-label">{relatedLabel || '相关阅读'}</span>
+            {relatedNote ? <p className="msg-related-note">{relatedNote}</p> : null}
+            {related.map((s, i) => (
+              <button
+                key={`related-${s.pmid || s.doi || s.title || i}`}
+                type="button"
+                className="msg-source-chip"
+                onClick={() => setOpenCite({ n: i + 1, src: s })}
+                title={s.text ? String(s.text).slice(0, 120) : ''}
+              >
+                {sourcePrefix(s)}{s.title || s.source || s.book || `相关 ${i + 1}`}
               </button>
             ))}
           </div>

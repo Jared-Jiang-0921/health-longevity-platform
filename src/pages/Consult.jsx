@@ -64,6 +64,8 @@ const COPY = {
     timeout: '等待超时，请再试一次。',
     blocked: '该问题已被安全策略拦截。',
     sources: '参考文献',
+    relatedReading: '相关阅读',
+    relatedReadingNote: '这些条目未被正文引用，未必支撑其中的具体主张。',
     followups: '可以接着问',
     followupCats: {
       western: '西医',
@@ -206,6 +208,8 @@ const COPY = {
     timeout: 'Timed out. Please try again.',
     blocked: 'This question was blocked by safety filters.',
     sources: 'Sources',
+    relatedReading: 'Further reading',
+    relatedReadingNote: 'These items are not cited in the answer and may not support a specific sentence.',
     followups: 'You can ask next',
     followupCats: {
       western: 'Western',
@@ -464,6 +468,8 @@ export default function Consult() {
       timeout: t.timeout,
       blocked: t.blocked,
       sources: t.sources,
+      relatedReading: t.relatedReading,
+      relatedReadingNote: t.relatedReadingNote,
       followups: t.followups,
       followupCats: t.followupCats,
       sourcesEmpty: t.sourcesEmpty,

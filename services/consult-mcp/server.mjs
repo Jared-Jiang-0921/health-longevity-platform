@@ -9,6 +9,8 @@ import { sql } from '../../lib/db.js'
 import { createToken, getUserById, verifyPassword, verifyToken } from '../../lib/auth.js'
 import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
+import { auditConsultAnswer, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
+import { verifyPmids } from '../../src/lib/consultCitationVerify.js'
 
 const HOST = process.env.MCP_HOST || '127.0.0.1'
 const PORT = Number(process.env.MCP_PORT || 3002)
@@ -483,25 +485,6 @@ async function currentUser(req) {
   return { user, token }
 }
 
-function collectSources(meta) {
-  const rows = []
-  const push = (item, kind) => {
-    if (!item || rows.length >= 8) return
-    const title = String(item.title || item.source || item.book || '').trim().slice(0, 160)
-    if (!title) return
-    rows.push({
-      kind,
-      title,
-      url: String(item.url || '').slice(0, 300),
-    })
-  }
-  for (const item of Array.isArray(meta.sources) ? meta.sources : []) push(item, 'kb')
-  for (const item of Array.isArray(meta.pubmed) ? meta.pubmed : []) push(item, 'pubmed')
-  for (const item of Array.isArray(meta.cochrane) ? meta.cochrane : []) push(item, 'cochrane')
-  for (const item of Array.isArray(meta.europepmc) ? meta.europepmc : []) push(item, 'europepmc')
-  return rows
-}
-
 async function fetchProfile(token) {
   const headers = { Authorization: `Bearer ${token}` }
   const load = async (path) => {
@@ -581,7 +564,7 @@ async function askConsult(token, args) {
   let eventName = 'message'
   let text = ''
   let foundSession = sessionId
-  let sources = []
+  let meta = {}
   let blocked = ''
   let error = ''
   const dispatch = (name, dataStr) => {
@@ -594,7 +577,7 @@ async function askConsult(token, args) {
     if (name === 'meta') {
       if (data.sessionId) foundSession = String(data.sessionId)
       if (data.blocked && data.reason) blocked = String(data.reason)
-      sources = collectSources(data)
+      meta = data
     } else if (name === 'delta' && data.text) {
       text += String(data.text)
     } else if (name === 'done') {
@@ -621,12 +604,22 @@ async function askConsult(token, args) {
   if (error && !text) return { isError: true, text: error }
   if (!text) return { isError: true, text: '咨询没有返回内容，请再试一次。' }
   const clipped = text.slice(0, 12000)
-  const sourceLines = sources.map((item) => `- ${item.title}${item.url ? ` ${item.url}` : ''}`)
+  const candidates = candidatesFromMeta(meta)
+  let audited = auditConsultAnswer({ question, body: clipped, candidates, lang })
+  const pmids = [...audited.references, ...audited.relatedReading].map((item) => item.pmid).filter(Boolean)
+  try {
+    const verdict = await verifyPmids(pmids)
+    const rejected = [...verdict.entries()].filter(([, ok]) => ok === false).map(([id]) => id)
+    if (rejected.length) {
+      audited = auditConsultAnswer({ question, body: clipped, candidates, lang, rejectPmids: rejected })
+    }
+  } catch {
+    /* PubMed 暂时连不上时保留已通过题干与层级审计的条目，不编造编号。 */
+  }
+  const visible = formatAuditedConsultText(audited, lang)
   const parts = [
-    clipped,
-    '',
+    visible,
     foundSession ? `session_id: ${foundSession}` : '',
-    sourceLines.length ? `参考文献:\n${sourceLines.join('\n')}` : '',
     '本回答来自长健星图专业健康长寿咨询，仅供健康教育参考，不构成诊断、治疗建议或处方。未经当场辨证，不能作为用药依据。急症请去急诊。',
   ].filter(Boolean)
   return { isError: false, text: parts.join('\n') }

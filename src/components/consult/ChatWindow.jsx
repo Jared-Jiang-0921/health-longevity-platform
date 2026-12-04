@@ -3,6 +3,7 @@ import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups } from '../../lib/consultText'
+import { presentProfessionalAnswer } from '../../lib/consultCitationAudit'
 import {
   blobToBase64,
   canAddAttachment,
@@ -70,6 +71,13 @@ function flattenStoredSources(raw) {
     for (const p of raw.europepmc) list.push(litItem(p, 'europepmc'))
   }
   return list
+}
+
+function questionBefore(list, index) {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (list[i]?.role === 'user') return list[i].content || ''
+  }
+  return ''
 }
 
 function mapStoredMessage(row) {
@@ -642,13 +650,26 @@ export default function ChatWindow({
             </p>
           </>
         ) : null}
-        {loadingHistory ? null : messages.map((m, i) => (
+        {loadingHistory ? null : messages.map((m, i) => {
+          const streaming = sending && i === messages.length - 1
+          const gated = m.role === 'assistant' && isProfessional && !streaming
+            ? presentProfessionalAnswer({
+              question: questionBefore(messages, i),
+              body: m.content || '',
+              candidates: m.sources || [],
+              lang,
+            })
+            : null
+          return (
           <MessageBubble
             key={`${m.role}-${i}`}
             role={m.role}
-            content={m.content}
+            content={gated ? gated.content : m.content}
             attachments={m.attachments}
-            sources={sending && i === messages.length - 1 ? [] : (m.sources || [])}
+            sources={streaming ? [] : (gated ? gated.sources : (m.sources || []))}
+            relatedReading={gated ? gated.relatedReading : []}
+            relatedLabel={copy.relatedReading}
+            relatedNote={copy.relatedReadingNote}
             sourcesLabel={copy.sources}
             sourcesEmpty={
               i === messages.length - 1
@@ -692,7 +713,8 @@ export default function ChatWindow({
               other: copy.downvoteOther,
             }}
           />
-        ))}
+          )
+        })}
         {sending ? (
           <p className="chat-typing">{typingText}</p>
         ) : null}

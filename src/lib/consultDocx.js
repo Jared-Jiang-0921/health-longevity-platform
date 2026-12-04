@@ -151,7 +151,7 @@ function sourceLines(sources, heading) {
   })]
   list.forEach((s, i) => {
     const title = s.title || s.source || s.book || `来源 ${i + 1}`
-    const extra = [s.kind, s.journal, s.page ? `p.${s.page}` : '', s.url].filter(Boolean).join(' · ')
+    const extra = [s.evidenceType || s.kind, s.journal, s.page ? `p.${s.page}` : '', s.pmid ? `PMID ${s.pmid}` : '', s.url].filter(Boolean).join(' · ')
     blocks.push(new Paragraph({
       spacing: { after: 80 },
       children: [
