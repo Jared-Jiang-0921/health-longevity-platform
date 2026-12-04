@@ -1,6 +1,6 @@
 export default function SourceCard({ source, index, onClose }) {
   const title = source?.title || source?.source || source?.book || `来源 ${index}`
-  const kindLabel = {
+  const kindLabel = source?.evidenceType || {
     pubmed: 'PubMed',
     cochrane: 'Cochrane',
     europepmc: 'Europe PMC',
