@@ -8,6 +8,7 @@ import {
   textHasMirrorWording,
 } from './consultCitationAudit.js'
 import { verifyPmids } from './consultCitationVerify.js'
+import { stripBibliographySection } from './consultText.js'
 
 const Q1 = 'NMN 能否延缓人类衰老？现有人体证据到哪一步，有没有被批准用于抗衰老？'
 const Q2 = '达沙替尼联合檀皮素（D+Q）能否用于健康人抗衰老？人体证据和主要风险是什么？'
@@ -276,7 +277,209 @@ test('evidence types are one of the five visible labels', () => {
   for (const item of [...audited.references, ...audited.relatedReading]) {
     assert.ok(allowed.has(item.evidenceType), item.title)
   }
-  assert.ok(audited.references.some((item) => item.evidenceType === '系统综述'))
+  assert.ok(audited.references.some((item) => item.pmid === '30415629' && item.evidenceType === '原始研究'))
+})
+
+test('labels follow the source for any question, and animal studies are not systematic reviews', () => {
+  const audited = auditConsultAnswer({
+    question: '化合物 Z 的背景资料有哪些？',
+    body: '化合物 Z 的背景资料见这些记录 [来源1][来源2][来源3][来源4][来源5][来源6][来源7]。',
+    candidates: [
+      paper({ pmid: '18000001', title: 'Compound Z lowers fasting glucose in Mice' }),
+      paper({ pmid: '18000002', title: 'Compound Z and fasting glucose: a systematic review and meta-analysis' }),
+      paper({ pmid: '18000003', title: 'Notes on compound Z', publicationTypes: ['Review', 'Journal Article'] }),
+      paper({ pmid: '18000004', title: 'Compound Z lowers fasting glucose', publicationTypes: ['Journal Article'] }),
+      { kind: 'kb', title: '《化合物 Z 讲义》第3页' },
+      { kind: 'kb', title: '《化合物 Z 科普读本》第8页' },
+      { kind: 'web', title: 'Compound Z official prescribing information', url: 'https://www.fda.gov/drugs/compound-z-label' },
+    ],
+  })
+  const label = (pmid) => audited.references.find((item) => item.pmid === pmid)
+  assert.equal(label('18000001').evidenceType, '原始研究')
+  assert.notEqual(label('18000001').evidenceType, '系统综述')
+  assert.equal(label('18000002').evidenceType, '系统综述')
+  assert.equal(label('18000003').evidenceType, '系统综述')
+  assert.equal(label('18000004').evidenceType, '原始研究')
+  assert.equal(audited.references.find((item) => /讲义/.test(item.title)).evidenceType, '教科书/讲义')
+  assert.equal(audited.references.find((item) => /科普读本/.test(item.title)).evidenceType, '科普书')
+  assert.equal(audited.references.find((item) => /prescribing information/i.test(item.title)).evidenceType, '监管文件')
+})
+
+test('counted study claims cannot stand on a popular book alone', () => {
+  const audited = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '一项在三个独立实验室完成的观察纳入 1901 名成年人，主要终点是病程缩短，结果一致 [来源1]。这不能直接外推成日常建议。',
+    candidates: [{ kind: 'kb', title: '《营养冷知识》第12页' }],
+  })
+  assert.doesNotMatch(audited.body, /1901|三个独立实验室|结果一致/)
+  assert.match(audited.body, /不能直接外推/)
+  assert.equal(audited.references.some((item) => /营养冷知识/.test(item.title)), false)
+  assert.equal(audited.references.length, 0)
+  assert.match(audited.body, /本节未附参考文献/)
+  assert.match(stripBibliographySection(audited.body), /本节未附参考文献/)
+  assert.doesNotMatch(blobOf(audited), /1901/)
+})
+
+test('a counted claim stays only when the cited primary matches the population', () => {
+  const kept = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '一项随机对照纳入 1901 名成年人，主要终点是病程 [来源1]。',
+    candidates: [paper({
+      pmid: '55500011',
+      title: 'Zinc lozenges for the common cold: a randomized trial in adults',
+    })],
+  })
+  assert.match(kept.body, /1901/)
+  assert.ok(kept.references.some((item) => item.pmid === '55500011' && item.evidenceType === '原始研究'))
+  const rejected = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '有报告纳入 1901 名成年人并缩短了病程 [来源1]。',
+    candidates: [paper({ pmid: '55500012', title: 'Zinc lowers glucose in Mice' })],
+  })
+  assert.doesNotMatch(rejected.body, /1901/)
+  assert.equal(rejected.references.some((item) => item.pmid === '55500012'), false)
+  assert.match(rejected.body, /本节未附参考文献/)
+  const reviewOnly = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '一项观察纳入 1901 名成年人 [来源1]。',
+    candidates: [paper({ pmid: '55500013', title: 'Zinc and the common cold: a systematic review' })],
+  })
+  assert.doesNotMatch(reviewOnly.body, /1901/)
+  assert.equal(reviewOnly.references.some((item) => item.pmid === '55500013'), false)
+})
+
+test('named trials need a primary whose title contains the name', () => {
+  const missing = auditConsultAnswer({
+    question: '强化降压能否降低心血管事件？',
+    body: 'SPRINT 试验纳入了一万多名高血压患者，主要终点事件有所下降 [来源1]。',
+    candidates: [{ kind: 'kb', title: '《内科手册》第40页' }],
+  })
+  assert.doesNotMatch(missing.body, /SPRINT/)
+  assert.doesNotMatch(blobOf(missing), /SPRINT|PMID/)
+  assert.match(missing.body, /不点名/)
+  assert.match(missing.body, /本节未附参考文献/)
+  assert.equal(missing.references.length, 0)
+
+  const bound = auditConsultAnswer({
+    question: '强化降压能否降低心血管事件？',
+    body: 'SPRINT 试验纳入了一万多名高血压患者，主要终点事件有所下降 [来源1]。',
+    candidates: [
+      { kind: 'kb', title: '《内科手册》第40页' },
+      paper({
+        pmid: '55500021',
+        title: 'A Randomized Trial of Intensive versus Standard Blood-Pressure Control (SPRINT)',
+      }),
+    ],
+  })
+  assert.match(bound.body, /SPRINT/)
+  assert.ok(bound.references.some((item) => item.pmid === '55500021' && item.evidenceType === '原始研究'))
+  assert.equal(bound.references.some((item) => /内科手册/.test(item.title)), false)
+})
+
+test('quoted study names without a primary paper are removed', () => {
+  const audited = auditConsultAnswer({
+    question: '北方人群的心血管随访说明了什么？',
+    body: '「北方队列」研究报告了 800 例的主要终点 [来源1]。',
+    candidates: [{ kind: 'kb', title: '《流行病学讲义》第15页' }],
+  })
+  assert.doesNotMatch(audited.body, /北方队列|800/)
+  assert.match(audited.body, /本节未附参考文献/)
+  assert.equal(audited.references.length, 0)
+})
+
+test('literature findings without a source are rewritten and the empty list is labeled', () => {
+  const audited = auditConsultAnswer({
+    question: '某复方能否用于健康人日常保健？',
+    body: '已有文献在几种慢性病人群里做过探索，并报告了早期信号。也有人写成疾病人群探索。日常保健不能直接套用这些信号。',
+    candidates: [
+      paper({ pmid: '40537150', title: '脑卒中后的虚拟现实康复' }),
+      paper({ pmid: '55500031', title: '某复方与日常保健的叙述' }),
+    ],
+  })
+  assert.doesNotMatch(audited.body, /早期信号|慢性病人群|做过探索|疾病人群探索/)
+  assert.match(audited.body, /不能直接/)
+  assert.match(stripBibliographySection(audited.body), /本节未附参考文献/)
+  assert.equal(audited.references.length, 0)
+  assert.equal(audited.references.some((item) => item.pmid === '40537150' || item.pmid === '55500031'), false)
+  assert.equal(audited.relatedReading.some((item) => item.pmid === '40537150'), false)
+  assert.equal(audited.relatedReading.some((item) => item.pmid === '55500031'), true)
+  assert.doesNotMatch(blobOf(audited), /40537150|虚拟现实/)
+})
+
+test('methods results need a primary paper, not a lecture note', () => {
+  const missing = auditConsultAnswer({
+    question: '一种血液标志物变了，能否说明干预已经有效？',
+    body: '该标志物在验证队列中的 AUC 为 0.81，可预测死亡风险 [来源1]。\n它只是替代指标，不是临床终点。',
+    candidates: [{ kind: 'kb', title: '《标志物讲义》第4页' }],
+  })
+  assert.doesNotMatch(missing.body, /0\.81|可预测死亡/)
+  assert.match(missing.body, /不是临床终点/)
+  assert.equal(missing.references.length, 0)
+  assert.match(missing.body, /本节未附参考文献/)
+
+  const bound = auditConsultAnswer({
+    question: '一种血液标志物变了，能否说明干预已经有效？',
+    body: '该标志物在验证队列中的 AUC 为 0.81 [来源1]。',
+    candidates: [paper({
+      pmid: '55500041',
+      title: 'Development and validation of a blood marker in adults',
+    })],
+  })
+  assert.match(bound.body, /0\.81/)
+  assert.ok(bound.references.some((item) => item.pmid === '55500041' && item.evidenceType === '原始研究'))
+})
+
+test('same-language off-topic hits stay out of references, and further reading is capped', () => {
+  const audited = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '补锌与普通感冒的关系仍要分开看 [来源1]。',
+    candidates: [
+      paper({ pmid: '55500051', title: '脑卒中后的虚拟现实康复' }),
+      paper({ pmid: '55500052', title: '补锌与普通感冒病程的随机对照试验' }),
+      paper({ pmid: '55500053', title: '补锌与普通感冒的另一项记录' }),
+      paper({ pmid: '55500054', title: '补锌与普通感冒的第三项记录' }),
+      paper({ pmid: '55500055', title: '补锌与普通感冒的第四项记录' }),
+    ],
+  })
+  const text = blobOf(audited)
+  assert.doesNotMatch(text, /55500051|虚拟现实/)
+  assert.equal(audited.references.some((item) => /补锌/.test(item.title)), false)
+  assert.equal(audited.relatedReading.length, 3)
+  assert.ok(audited.relatedReading.every((item) => /补锌|感冒/.test(item.title)))
+})
+
+test('a quantitative clause can be removed while a limit clause stays', () => {
+  const audited = auditConsultAnswer({
+    question: '补锌能否缩短普通感冒病程？',
+    body: '三个独立实验室纳入 1901 名成年人且结果一致，但不能直接外推到日常使用 [来源1]。',
+    candidates: [{ kind: 'kb', title: '《营养冷知识》第12页' }],
+  })
+  assert.doesNotMatch(audited.body, /1901|三个独立实验室|结果一致/)
+  assert.match(audited.body, /不能直接外推/)
+  assert.equal(audited.references.length, 0)
+})
+
+test('english answers follow the same primary-or-rewrite rule', () => {
+  const audited = auditConsultAnswer({
+    question: 'Does compound Z shorten the common cold?',
+    lang: 'en',
+    body: 'Three laboratories followed 1901 adults and the primary endpoint fell [source 1].',
+    candidates: [{ kind: 'kb', title: 'A popular guide to compound Z, page 12' }],
+  })
+  assert.doesNotMatch(audited.body, /1901|laboratories/i)
+  assert.match(audited.body, /This section has no reference list/)
+  assert.equal(audited.references.length, 0)
+})
+
+test('citation numbers that are not in the list are removed', () => {
+  const audited = auditConsultAnswer({
+    question: '化合物 Z 的背景资料有哪些？',
+    body: '背景见 [来源1]。另有人写成来源3，但列表里没有这一条。',
+    candidates: [paper({ pmid: '55500061', title: 'Compound Z background notes' })],
+  })
+  assert.match(audited.body, /\[来源1\]/)
+  assert.doesNotMatch(audited.body, /来源3/)
+  assert.equal(audited.references.length, 1)
 })
 
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {

@@ -1,9 +1,16 @@
 /**
- * 专业咨询展示前的引用审计。
+ * 专业咨询展示前的引用审计。网站咨询和连接器共用这一套规则。
  *
  * 检索命中只作为候选。正文里的 [来源N] 是唯一能进入「参考文献」的路径，
  * 而且仍要过题干相关性和证据层级。审计不通过时改写正文，不把原回答原样送出去。
  * 不编造 PMID、DOI 或试验数据。已在本站证据页核对过的主键，只在正文点名且题干匹配时补上。
+ *
+ * 对任意问题都适用的展示规则：
+ * - 点名试验、具体人数或终点数字、方法学或试验结果，不能只靠教科书、讲义或科普书；
+ *   留下该主张时，「参考文献」里要有对得上的原始论文或官方报告，否则改写掉主张。
+ * - 正文仍在讲研究、试验或文献发现，而又没有任何参考文献时，写明「本节未附参考文献」。
+ * - 来源类型按文献本身标注，原始研究不得标成系统综述。
+ * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  */
 
 const CITE_RE = /\[(?:来源|source|源|P)\s*(\d+)\]/gi
@@ -40,6 +47,11 @@ const COPY = {
     unsourced: '该句涉及具体研究结果，但没有可核对的原始论文，此处不转述。',
     clocksBare: '不同时钟的分工要以方法学论文核对。本节未附参考文献，因此不逐一转述各类时钟的文献结论。',
     clocksWithOther: '没有对应方法学论文的时钟名称，此处不逐一转述。',
+    named: '正文提到一项具体试验或项目的结果，但没有可核对的原始论文或官方报告，故不点名，也不转述其结果。',
+    quantitative: '有来源给出具体人数、实验室数量或终点数字，但没有可核对的原始论文或官方报告，此处不转述这些数字。',
+    method: '有来源转述方法学或试验结果，但没有可核对的原始论文或官方报告，此处不转述该结果。',
+    literature: '有句子提到研究或文献里的发现，但没有可核对的出处，此处不转述这些发现。',
+    emptyNotice: '本节未附参考文献。',
     refsHeading: '参考文献',
     relatedHeading: '相关阅读（这些条目未被正文引用，未必支撑其中的具体主张）',
   },
@@ -54,6 +66,11 @@ const COPY = {
     unsourced: 'This sentence reported a study result, but no citable primary paper was retrieved, so the result is not restated.',
     clocksBare: 'How individual clocks differ has to be checked in their methods papers. This section has no reference list, so those literature claims are not restated.',
     clocksWithOther: 'Clock names without a retrieved methods paper are not restated one by one.',
+    named: 'A named trial or program result was mentioned, but no primary paper or official report was retrieved, so it is not named and its results are not restated.',
+    quantitative: 'Specific counts or endpoint numbers were mentioned, but no primary paper or official report was retrieved, so those numbers are not restated.',
+    method: 'A methods or trial result was mentioned, but no primary paper or official report was retrieved, so that result is not restated.',
+    literature: 'A sentence reported a literature finding, but no citable source was retrieved, so that finding is not restated.',
+    emptyNotice: 'This section has no reference list.',
     refsHeading: 'References',
     relatedHeading: 'Further reading (not cited in the answer, and not evidence for a specific sentence)',
   },
@@ -174,16 +191,36 @@ function extractDoi(item) {
   return found ? found[0].replace(/[.,;]+$/, '') : ''
 }
 
+function typeText(item) {
+  const raw = item?.publicationTypes ?? item?.publicationType ?? item?.pubtype ?? item?.pubType ?? item?.articleType ?? item?.pubtypes ?? ''
+  if (Array.isArray(raw)) return raw.join(' ')
+  return String(raw || '')
+}
+
+/**
+ * 来源类型跟文献本身走，不把原始研究默认写成系统综述。
+ * 系统综述只在题名、Cochrane 或出版类型写明综述/荟萃时使用。
+ * 其余期刊论文标为原始研究，这样动物实验和临床试验不会被标成系统综述。
+ */
 function evidenceTypeKeyOf(item, title) {
-  if (item?.evidenceTypeKey) return item.evidenceTypeKey
-  const blob = `${title} ${item?.url || ''} ${item?.journal || ''}`
-  if (/fda\.gov|ema\.europa|nmpa\.gov|gov\.uk|监管|药品说明书|prescribing information/i.test(blob)) return 'regulatory'
-  if (item?.kind === 'cochrane' || /cochrane|systematic review|meta-analysis|荟萃|系统综述|系统评价|\breview\b|综述|an update|approaches for|sources of|metabolites|analytical/i.test(blob)) {
-    return 'review'
+  const explicit = String(item?.evidenceTypeKey || '')
+  if (['primary', 'review', 'regulatory', 'textbook', 'popular'].includes(explicit)) return explicit
+  const types = typeText(item)
+  const blob = `${title} ${item?.url || ''} ${types}`
+  if (/fda\.gov|ema\.europa|nmpa\.gov(?:\.cn)?|gov\.uk|药品说明书|prescribing information|监管文件|regulatory document/i.test(blob)) {
+    return 'regulatory'
   }
-  if (/randomized|randomised|placebo-controlled|clinical trial|cohort|随机|对照试验|安慰剂/i.test(blob)) return 'primary'
-  if (item?.kind === 'pubmed' || item?.kind === 'europepmc' || extractPmid(item)) return 'review'
-  if (/lifespan|outlive|超越百岁|长寿逆转|抗衰老的真相|唤醒食物|sinclair|辛克莱|attia|阿蒂亚|greger|格雷格|科普/i.test(blob)) {
+  const strongReview = item?.kind === 'cochrane'
+    || /systematic review|meta-analysis|meta analysis|scoping review|narrative review|literature review|umbrella review|\ba review\b|\breview of\b|系统综述|系统评价|荟萃/i.test(`${title} ${types}`)
+    || /\b(Review|Systematic Review|Meta-Analysis)\b/.test(types)
+  if (strongReview) return 'review'
+  const strongPrimary = /randomized|randomised|placebo-controlled|cohort study|case-control|cross-sectional|\bmice\b|\bmouse\b|\bmurine\b|\brats?\b|小鼠|大鼠|随机对照|安慰剂|队列研究|病例对照/i.test(title)
+  const weakReview = /\ban update\b|\boverview\b|\bmini-review\b|state of the art|current perspectives|综述|述评|研究进展/i.test(title)
+  if (strongPrimary) return 'primary'
+  if (weakReview) return 'review'
+  if (/\btrial\b|\bstudy\b|临床试验|临床研究/i.test(title)) return 'primary'
+  if (item?.kind === 'pubmed' || item?.kind === 'europepmc' || extractPmid(item)) return 'primary'
+  if (/科普|畅销|popular science|lifespan|outlive|超越百岁|长寿逆转|抗衰老的真相|唤醒食物|sinclair|辛克莱|attia|阿蒂亚|greger|格雷格/i.test(`${title} ${item?.url || ''}`)) {
     return 'popular'
   }
   return 'textbook'
@@ -261,15 +298,73 @@ function isJournal(record) {
     || record.evidenceTypeKey === 'regulatory'
 }
 
-function matchesQuestion(record, question) {
+const TOKEN_STOP = new Set([
+  ...GENERIC,
+  '是否', '能否', '如何', '什么', '这个', '一种', '可以', '目前', '没有', '以及', '我们', '他们',
+  '因为', '所以', '如果', '已经', '不是', '不会', '不要', '进行', '相关', '不同', '这些', '那些',
+  '通过', '一个', '一些', '用于', '不能', '显示', '表明', '发现', '观察', '治疗', '预防', '分析',
+  '方法', '影响', '作用', '变化', '水平', '使用', '主要', '终点', '对照', '随机', '安慰', '证据',
+  '文献', '参考', '临床', '患者', '疾病', '有效', '安全', '结果', '试验', '研究', 'the', 'and',
+  'for', 'with', 'from', 'that', 'this', 'are', 'was', 'were', 'can', 'how', 'what', 'when',
+  'have', 'has', 'been', 'not', 'but', 'its', 'their', 'into', 'over', 'under', 'than', 'then',
+  'also', 'may', 'might', 'age', 'risk', 'study', 'trial', 'review', 'effect', 'effects',
+])
+
+const NAME_STOP = new Set([
+  'DNA', 'RNA', 'NAD', 'ATP', 'FDA', 'EMA', 'WHO', 'RCT', 'BMI', 'HIV', 'ICU', 'PMID', 'DOI',
+  'USA', 'CDC', 'NIH', 'NHS', 'LDL', 'HDL', 'CNS', 'OTC', 'COVID', 'SARS', 'MERS', 'ALL', 'AND',
+  'FOR', 'THE', 'NOT', 'ARE', 'WAS', 'MG', 'IU', 'HR', 'RR', 'OR', 'CI', 'SD', 'SE', 'UK', 'EU', 'US',
+])
+
+function distinctiveTokens(text) {
+  const raw = expandAliases(text).toLowerCase()
+  const lat = raw.match(/[a-z][a-z0-9-]{2,}/g) || []
+  const runs = raw.match(/[\u4e00-\u9fff]{2,12}/g) || []
+  const cjk = []
+  for (const run of runs) {
+    if (run.length <= 8) cjk.push(run)
+    for (let n = 2; n <= 3; n += 1) {
+      for (let i = 0; i + n <= run.length; i += 1) cjk.push(run.slice(i, i + n))
+    }
+  }
+  return [...new Set([...lat, ...cjk].filter((token) => (
+    token.length >= 2
+    && !TOKEN_STOP.has(token)
+    && !GENERIC.has(token)
+    && !/[的和与及或了在对为是有不而并其被把将]/.test(token)
+  )))]
+}
+
+function relevance(record, question) {
+  const blob = `${record.title || ''} ${record.journal || ''}`
   const keys = questionEntityKeys(question)
-  const blob = `${record.title} ${record.journal || ''}`
-  if (!keys.length) return false
-  return keys.some((key) => entityHit(blob, key))
+  if (keys.length) return keys.some((key) => entityHit(blob, key)) ? 'yes' : 'no'
+  const q = distinctiveTokens(question)
+  const t = distinctiveTokens(blob)
+  if (!q.length || !t.length) return 'unknown'
+  if (q.some((token) => t.includes(token))) return 'yes'
+  const qCjk = q.some((token) => /[\u4e00-\u9fff]/.test(token))
+  const tCjk = t.some((token) => /[\u4e00-\u9fff]/.test(token))
+  const qLat = q.some((token) => /[a-z]/i.test(token))
+  const tLat = t.some((token) => /[a-z]/i.test(token))
+  if (qCjk !== tCjk && qLat !== tLat) return 'unknown'
+  if ((qCjk && tCjk) || (qLat && tLat)) return 'no'
+  return 'unknown'
+}
+
+function onTopic(record, question, cited) {
+  const rel = relevance(record, question)
+  if (rel === 'yes') return true
+  if (rel === 'no') return false
+  return Boolean(cited)
+}
+
+function matchesQuestion(record, question) {
+  return relevance(record, question) === 'yes'
 }
 
 function isLimitLine(line) {
-  return /不能等同|不能直接|没有足够|并不支持|不支持|尚未|不能外推|不是临床终点|不能单独|没有看到/.test(line)
+  return /不能等同|不能直接|没有足够|并不支持|不支持|尚未|不能外推|不是临床终点|不能单独|没有看到|不足以|尚不能|不宜外推|does not support|do not support|cannot be extrapolated|is not a clinical endpoint|not enough evidence|does not prove/i.test(line)
 }
 
 function needsPrimary(line) {
@@ -319,13 +414,115 @@ function clockRecords(line, pool) {
   return found
 }
 
+function acceptStudyName(name) {
+  if (/^[A-Z]{3,12}$/.test(name)) return !NAME_STOP.has(name)
+  const words = String(name || '').trim().split(/\s+/)
+  if (words.length >= 2 && words.every((word) => /^[A-Z]/.test(word)) && name.length >= 8) return true
+  return false
+}
+
+function namedStudies(line) {
+  const names = []
+  const suffix = '(?:trial|study|program|cohort|initiative|试验|研究项目|研究计划|研究|项目|计划|队列|倡议)'
+  const english = new RegExp(`\\b([A-Z][A-Za-z0-9-]+(?:\\s+[A-Z][A-Za-z0-9-]+){0,4})\\s+${suffix}\\b`, 'g')
+  for (const match of line.matchAll(english)) {
+    const name = match[1].trim()
+    if (acceptStudyName(name)) names.push(name)
+  }
+  const acronym = new RegExp(`\\b([A-Z]{3,12})\\s*${suffix}`, 'g')
+  for (const match of line.matchAll(acronym)) {
+    if (!NAME_STOP.has(match[1])) names.push(match[1])
+  }
+  const quoted = new RegExp(`[《「“"]([^》」”"]{2,40})[》」”"]\\s*${suffix}`, 'g')
+  for (const match of line.matchAll(quoted)) names.push(match[1].trim())
+  return [...new Set(names.filter((name) => name && !NAME_STOP.has(name)))]
+}
+
+function titleHasName(record, name) {
+  const title = String(record?.title || '')
+  if (!name || name.length < 2) return false
+  return title.toLowerCase().includes(String(name).toLowerCase())
+}
+
+function hasHardNumber(line) {
+  return /(?:\d[\d,，]*\s*(?:名|例|人|只|头|位))|(?:[一二三四五六七八九十两]\s*个\s*(?:独立)?(?:实验室|研究中心|中心|站点))|(?:\d+\s*个\s*(?:独立)?(?:实验室|研究中心|站点))|(?:\b(?:HR|OR|RR|SHR)\b\s*[=:：]?\s*\d)|(?:\d+(?:\.\d+)?\s*%)|(?:\bn\s*=\s*\d+)|(?:纳入\s*[\d,，]{2,})|(?:随访[^。\n]{0,8}\d+\s*(?:年|个月|周))|(?:中位随访)|(?:\bAUC\b\s*(?:为|=|of)?\s*\d)|(?:\d+(?:\.\d+)?\s*万\s*(?:余)?\s*(?:人|名|例))|(?:\d[\d,]*\s+(?:mice|rats|adults|participants|patients|subjects|women|men)\b)|(?:\d+\s+(?:independent\s+)?(?:laboratories|labs|centers|sites)\b)/i.test(line)
+}
+
+function speciesOf(text) {
+  const blob = String(text || '')
+  return {
+    animal: /小鼠|大鼠|动物实验|动物研究|动物模型|\bmice\b|\bmouse\b|\bmurine\b|\brats?\b/i.test(blob),
+    human: /人体|患者|受试者|成年人|成人|志愿者|女性|男性|万人|余人|\bhumans?\b|\bpatients?\b|\badults?\b|\bwomen\b|\bmen\b|\bparticipants?\b/i.test(blob),
+  }
+}
+
+function speciesOk(record, line) {
+  const claim = speciesOf(line)
+  const title = speciesOf(record.title || '')
+  if (claim.animal && !claim.human && !title.animal) return false
+  if (claim.human && !claim.animal && title.animal && !title.human) return false
+  return true
+}
+
+function isMethodOrTrialResult(line) {
+  return /验证队列|训练集|受试者工作特征|\bAUC\b|C-?statistic|灵敏度为|特异度|相关系数|结果一致|主要终点[^。\n]{0,24}(?:下降|降低|升高|改善|增加|减少|阴性|阳性|无显著|无差异)|(?:研究|试验)(?:显示|表明|发现|报告)|观察到[^。\n]{0,30}(?:改善|延长|降低|升高|缩短|增加|减少)|与[^。\n，]{0,20}(?:死亡|发病)风险(?:相关|有关)|reported\s+(?:a|an|that)|methods?\s+paper|validation cohort/i.test(line)
+}
+
+function isFindingClause(part) {
+  return /研究显示|研究表明|研究提示|试验表明|试验显示|文献报道|文献指出|已有研究|已有文献|做过探索|早期信号|人群探索|疾病人群[^。\n]{0,16}探索|探索性研究|早期研究|早期试验|人体试点|已有试点|试点研究/.test(part)
+}
+
+function stripLimitWords(line) {
+  return String(line || '').replace(/不能等同|不能直接|没有足够|并不支持|不支持|尚未|不能外推|不是临床终点|不能单独|没有看到|不足以|尚不能|不宜外推|does not support|do not support|cannot be extrapolated|is not a clinical endpoint|not enough evidence|does not prove/gi, '')
+}
+
+function isStrongClaim(line) {
+  if (namedStudies(line).length) return true
+  if (hasHardNumber(line)) return true
+  if (!isMethodOrTrialResult(line)) return false
+  if (!isLimitLine(line)) return true
+  return isMethodOrTrialResult(stripLimitWords(line))
+}
+
+function isOfficialRecord(record) {
+  return record.evidenceTypeKey === 'primary' || record.evidenceTypeKey === 'regulatory'
+}
+
+function looksLikeStudyReport(record) {
+  const blob = `${record.title || ''} ${typeText(record)}`
+  return /randomized|randomised|placebo-controlled|\btrial\b|cohort study|case-control|\bmice\b|\bmouse\b|\bmurine\b|\brats?\b|小鼠|大鼠|随机|安慰剂|队列|临床试验/i.test(blob)
+}
+
+function primaryRank(record, line) {
+  let score = 0
+  if (namedStudies(line).some((name) => titleHasName(record, name))) score += 5
+  if (record.fromCatalog) score += 3
+  if (looksLikeStudyReport(record)) score += 2
+  if (speciesOk(record, line)) score += 1
+  return score
+}
+
+function supportIsSpecific(line, record) {
+  if (/VITAL|妇女健康倡议|Women's Health Initiative|\bWHI\b|\bITP\b|Interventions Testing Program|依维莫司|everolimus|单次口服|单次人体|健康男性单次/i.test(line)) {
+    return true
+  }
+  if (/中年|middle-aged/i.test(line) && /中年|middle-aged/i.test(record.title || '')) return true
+  if (/小鼠|动物实验|动物研究/.test(line) && /mouse|mice|murine|小鼠/i.test(record.title || '')) return true
+  return namedStudies(line).some((name) => titleHasName(record, name))
+}
+
 function findPrimary(line, pool, question) {
-  return pool.find((record) => (
+  const matches = pool.filter((record) => (
     !record.rejected
-    && isJournal(record)
+    && record.evidenceTypeKey === 'primary'
     && matchesQuestion(record, question)
     && supportsPrimaryClause(record, line)
-  )) || null
+  ))
+  if (!matches.length) return null
+  matches.sort((a, b) => primaryRank(b, line) - primaryRank(a, line))
+  const best = matches[0]
+  if (primaryRank(best, line) >= 2 || supportIsSpecific(line, best)) return best
+  return null
 }
 
 function hasTrialPrimary(pool, predicate) {
@@ -377,16 +574,79 @@ function markerRecords(line, byIndex) {
     .filter(Boolean)
 }
 
+function limitTail(line) {
+  if (/\|/.test(line)) return ''
+  const tails = line.split(/[，,；;]/).map((part) => part.replace(CITE_RE, '').trim()).filter((part) => (
+    part.length >= 4
+    && isLimitLine(part)
+    && !hasHardNumber(part)
+    && !namedStudies(part).length
+    && !isMethodOrTrialResult(stripLimitWords(part))
+    && !isFindingClause(part)
+  ))
+  return tails.join('，')
+}
+
+function softenStrong(line, copy) {
+  const base = namedStudies(line).length
+    ? copy.named
+    : (hasHardNumber(line) ? copy.quantitative : copy.method)
+  const tail = limitTail(line)
+  if (!tail || base.includes(tail)) return base
+  return `${base}${/^[但而]/.test(tail) ? '' : '，'}${tail}`
+}
+
+function bindStrongClaim(line, cited, ctx) {
+  const names = namedStudies(line)
+  if (names.length) {
+    const matches = ctx.pool.filter((record) => (
+      !record.rejected
+      && record.title
+      && isOfficialRecord(record)
+      && names.some((name) => titleHasName(record, name))
+      && relevance(record, ctx.question) !== 'no'
+      && speciesOk(record, line)
+    ))
+    const picked = matches.find((record) => cited.includes(record)) || matches[0]
+    return picked ? bind(line, [picked], false, ctx.copy) : null
+  }
+  const citedOfficial = cited.find((record) => (
+    isOfficialRecord(record)
+    && onTopic(record, ctx.question, true)
+    && speciesOk(record, line)
+  ))
+  return citedOfficial ? bind(line, [citedOfficial], false, ctx.copy) : null
+}
+
+function isUnsourcedFinding(line) {
+  if (/\[(?:来源|source|源|P)\s*\d+\]/i.test(line) || /\{\{cite:/.test(line)) return false
+  if (/不转述|未检索到|本节未附|没有可核对|不点名|不写出具体用量/.test(line)) return false
+  if (!isFindingClause(line) && !/系统综述指出|荟萃分析显示|动物实验表明|临床试验表明|队列研究发现|the literature reports|a trial reported|studies have reported/i.test(line)) {
+    return false
+  }
+  return true
+}
+
+function stripCites(line) {
+  return line.replace(CITE_RE, '').replace(CITE_TOKEN_RE, '').replace(/\s{2,}/g, ' ').trim()
+}
+
 function rewriteSentence(sentence, ctx) {
   const line = sentence.trim()
   if (!line) return sentence
   const special = rewriteSpecial(line, ctx.pool, ctx.copy, ctx.question)
   if (special != null) return special
+  if (CLOCK_NAME_RE.test(line)) return stripCites(line)
   const cited = markerRecords(line, ctx.byIndex).filter((record) => !record.rejected && record.title)
+  if (isStrongClaim(line)) {
+    const bound = bindStrongClaim(line, cited, ctx)
+    if (bound) return bound
+    return softenStrong(line, ctx.copy)
+  }
   if (!needsPrimary(line) && /随机对照|不能预防|大型试验/.test(line)) {
     const primary = findPrimary(line, ctx.pool, ctx.question)
     if (primary) return bind(line, [primary], false, ctx.copy)
-    return line.replace(CITE_RE, '').replace(/\s{2,}/g, ' ').trim()
+    return stripCites(line)
   }
   if (needsPrimary(line)) {
     const primary = findPrimary(line, ctx.pool, ctx.question)
@@ -396,15 +656,23 @@ function rewriteSentence(sentence, ctx) {
   const kept = []
   let secondary = false
   for (const record of cited) {
-    if (isJournal(record)) {
-      if (!matchesQuestion(record, ctx.question)) continue
+    if (!onTopic(record, ctx.question, true)) continue
+    if (!isJournal(record)) {
       kept.push(record)
+      if (/抑制|风险|出血|延长|观察到|试验|剂量|通路|激活/.test(line) || isFindingClause(line)) secondary = true
       continue
     }
     kept.push(record)
-    if (/抑制|风险|出血|延长|观察到|试验|剂量|通路|激活/.test(line)) secondary = true
   }
-  if (!kept.length) return line.replace(CITE_RE, '').replace(/\s{2,}/g, ' ').trim()
+  if (!kept.length) {
+    const bare = stripCites(line)
+    if (isUnsourcedFinding(bare)) {
+      const tail = limitTail(bare)
+      if (!tail || ctx.copy.literature.includes(tail)) return ctx.copy.literature
+      return `${ctx.copy.literature}${/^[但而]/.test(tail) ? '' : '，'}${tail}`
+    }
+    return bare
+  }
   return bind(line, kept, secondary, ctx.copy)
 }
 
@@ -495,6 +763,28 @@ function renumber(body, references) {
   }).replace(/[ \t]{2,}/g, ' ').replace(/ +([。，])/g, '$1').trim()
 }
 
+function stripDanglingCites(body, count) {
+  let next = String(body || '').replace(CITE_RE, (raw, n) => {
+    const i = Number(n)
+    return i >= 1 && i <= count ? raw : ''
+  })
+  next = next.replace(/(?<!\[)(?:来源|source)\s*(\d+)/gi, (raw, n) => {
+    const i = Number(n)
+    return i >= 1 && i <= count ? raw : ''
+  })
+  return next.replace(/[ \t]{2,}/g, ' ').replace(/ +([。，])/g, '$1').replace(/\(\s*\)|（\s*）/g, '').trim()
+}
+
+function applyEmptyNotice(body, copy) {
+  const notice = copy.emptyNotice
+  const core = notice.replace(/[。.]/g, '')
+  if (!body || body.includes(core)) return body
+  if (!/(?:不转述|没有可核对|未检索到|不点名|不写出具体用量|文献|研究显示|研究表明|临床试验|动物实验|队列研究|系统综述|试点|原始论文|primary paper|literature finding|no citable)/i.test(body)) {
+    return body
+  }
+  return `${body.trim()}\n\n${notice}`.trim()
+}
+
 function relatedFrom(pool, usedKeys, question) {
   const rows = []
   const seen = new Set(usedKeys)
@@ -534,7 +824,8 @@ export function auditConsultAnswer({
   const rewritten = stripped.split('\n').map((line) => rewriteLine(line, ctx)).join('\n')
   const withClocks = redactClockCatalog(rewritten, pool, copy)
   const referenceRecords = collectReferences(withClocks, pool)
-  const bodyOut = renumber(withClocks, referenceRecords)
+  let bodyOut = stripDanglingCites(renumber(withClocks, referenceRecords), referenceRecords.length)
+  if (!referenceRecords.length) bodyOut = applyEmptyNotice(bodyOut, copy)
   const used = new Set(referenceRecords.map((record) => record.key))
   const relatedRecords = relatedFrom(pool, used, question)
   return {
