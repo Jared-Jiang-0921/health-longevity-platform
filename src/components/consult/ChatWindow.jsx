@@ -20,15 +20,19 @@ import {
 function litItem(p, fallbackKind) {
   const kind = p.kind || fallbackKind
   const pmid = p.pmid || p.PMID
+  const publicationTypes = p.publicationTypes || p.publicationType || p.pubtype || p.pubType || p.articleType || p.pubtypes || ''
   return {
     title: p.title || kind,
     pmid,
+    doi: p.doi || p.DOI || '',
     url: p.url || (pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : ''),
     text: [p.journal, p.pubdate].filter(Boolean).join(' · '),
     journal: p.journal,
     pubdate: p.pubdate,
     kind,
-    source: p.source ||     kind,
+    source: p.source || kind,
+    publicationTypes,
+    evidenceTypeKey: p.evidenceTypeKey || '',
   }
 }
 
