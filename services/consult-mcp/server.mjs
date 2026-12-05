@@ -9,8 +9,7 @@ import { sql } from '../../lib/db.js'
 import { createToken, getUserById, verifyPassword, verifyToken } from '../../lib/auth.js'
 import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
-import { auditConsultAnswer, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
-import { verifyPmids } from '../../src/lib/consultCitationVerify.js'
+import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
 
 const HOST = process.env.MCP_HOST || '127.0.0.1'
 const PORT = Number(process.env.MCP_PORT || 3002)
@@ -605,17 +604,7 @@ async function askConsult(token, args) {
   if (!text) return { isError: true, text: '咨询没有返回内容，请再试一次。' }
   const clipped = text.slice(0, 12000)
   const candidates = candidatesFromMeta(meta)
-  let audited = auditConsultAnswer({ question, body: clipped, candidates, lang })
-  const pmids = [...audited.references, ...audited.relatedReading].map((item) => item.pmid).filter(Boolean)
-  try {
-    const verdict = await verifyPmids(pmids)
-    const rejected = [...verdict.entries()].filter(([, ok]) => ok === false).map(([id]) => id)
-    if (rejected.length) {
-      audited = auditConsultAnswer({ question, body: clipped, candidates, lang, rejectPmids: rejected })
-    }
-  } catch {
-    /* PubMed 暂时连不上时保留已通过题干与层级审计的条目，不编造编号。 */
-  }
+  const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang })
   const visible = formatAuditedConsultText(audited, lang)
   const parts = [
     visible,
