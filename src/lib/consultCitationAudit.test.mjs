@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   CHECKED_PRIMARIES,
   auditConsultAnswer,
+  auditConsultAnswerResolved,
   cleanDisplayTitle,
   formatAuditedConsultText,
   textHasMirrorWording,
@@ -480,6 +481,256 @@ test('citation numbers that are not in the list are removed', () => {
   assert.match(audited.body, /\[来源1\]/)
   assert.doesNotMatch(audited.body, /来源3/)
   assert.equal(audited.references.length, 1)
+})
+
+test('review metadata is labeled a systematic review in the reference list and in further reading', () => {
+  const audited = auditConsultAnswer({
+    question: '化合物 W 的人体研究有哪些？',
+    body: '一项随机对照试验观察了化合物 W [来源1]。',
+    candidates: [
+      paper({
+        pmid: '55510011',
+        title: '化合物 W 的随机对照试验',
+        publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+      }),
+      paper({
+        pmid: '55510012',
+        title: '化合物 W：前景与未决问题',
+        pubTypeList: { pubType: ['review', 'journal article'] },
+      }),
+      paper({
+        pmid: '55510013',
+        title: '化合物 W 在小鼠中的观察',
+        publicationTypes: ['Journal Article'],
+      }),
+    ],
+  })
+  const text = formatAuditedConsultText(audited)
+  assert.equal(audited.references.find((item) => item.pmid === '55510011').evidenceType, '原始研究')
+  const relatedReview = audited.relatedReading.find((item) => item.pmid === '55510012')
+  assert.ok(relatedReview)
+  assert.equal(relatedReview.evidenceType, '系统综述')
+  assert.match(text, /相关阅读[\s\S]*\[系统综述\][\s\S]*55510012/)
+  const mouse = audited.relatedReading.find((item) => item.pmid === '55510013')
+  assert.ok(mouse)
+  assert.equal(mouse.evidenceType, '原始研究')
+  assert.notEqual(mouse.evidenceType, '系统综述')
+})
+
+test('a later synthesis claim cannot hang on a different primary trial', () => {
+  const question = '化合物 W 能否降低临床事件？'
+  const primary = paper({
+    pmid: '55510001',
+    title: '化合物 W 与临床事件的随机对照试验',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2018',
+  })
+  const body = '一项大型随机试验未显示主要事件下降 [来源1]。随后的荟萃分析报告了死亡风险下降的信号 [来源1]。'
+  const hung = auditConsultAnswer({ question, body, candidates: [primary] })
+  assert.match(hung.body, /主要事件/)
+  assert.doesNotMatch(hung.body, /荟萃分析报告了死亡风险下降/)
+  assert.match(hung.body, /没有可核对的对应文献/)
+  const rewritten = hung.body.split('。').find((part) => /综述或荟萃/.test(part)) || ''
+  assert.doesNotMatch(rewritten, /\[来源\d+\]/)
+  assert.ok(hung.references.some((item) => item.pmid === '55510001' && item.evidenceType === '原始研究'))
+
+  const narrative = paper({
+    pmid: '55510004',
+    title: '化合物 W 与临床事件',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2021',
+  })
+  const notMeta = auditConsultAnswer({ question, body, candidates: [primary, narrative] })
+  assert.doesNotMatch(notMeta.body, /荟萃分析报告了死亡风险下降/)
+  assert.equal(notMeta.references.some((item) => item.pmid === '55510004'), false)
+
+  const early = paper({
+    pmid: '55510003',
+    title: '化合物 W 与临床事件的荟萃分析',
+    publicationTypes: ['Meta-Analysis', 'Journal Article'],
+    pubdate: '2010',
+  })
+  const tooEarly = auditConsultAnswer({ question, body, candidates: [primary, early] })
+  assert.doesNotMatch(tooEarly.body, /荟萃分析报告了死亡风险下降/)
+  assert.equal(tooEarly.references.some((item) => item.pmid === '55510003'), false)
+  const earlySentence = tooEarly.body.split('。').find((part) => /综述或荟萃/.test(part)) || ''
+  assert.doesNotMatch(earlySentence, /\[来源\d+\]/)
+
+  const review = paper({
+    pmid: '55510002',
+    title: '化合物 W 与临床事件',
+    publicationTypes: ['Meta-Analysis', 'Journal Article'],
+    pubdate: '2021',
+  })
+  const bound = auditConsultAnswer({ question, body, candidates: [primary, review] })
+  assert.match(bound.body, /荟萃分析报告了死亡风险下降/)
+  const reviewItem = bound.references.find((item) => item.pmid === '55510002')
+  assert.equal(reviewItem.evidenceType, '系统综述')
+  const sentence = bound.body.split('。').find((part) => /荟萃分析报告了/.test(part))
+  assert.match(sentence, new RegExp(`\\[来源${bound.references.indexOf(reviewItem) + 1}\\]`))
+  assert.equal(bound.references.some((item) => item.pmid === '55510001'), true)
+
+  const only = auditConsultAnswer({
+    question,
+    body: '随后的荟萃分析报告了死亡风险下降的信号 [来源1]。',
+    candidates: [primary],
+  })
+  assert.doesNotMatch(only.body, /死亡风险下降的信号/)
+  assert.equal(only.references.some((item) => item.pmid === '55510001'), false)
+  assert.match(only.body, /本节未附参考文献/)
+  assert.doesNotMatch(only.body, /\[来源\d+\]/)
+
+  const english = auditConsultAnswer({
+    question: 'Does compound W change clinical events?',
+    lang: 'en',
+    body: 'One randomized trial did not lower the primary event [source 1].\nA later meta-analysis reported a mortality signal [source 1].',
+    candidates: [paper({
+      pmid: '55510021',
+      title: 'Compound W and clinical events: a randomized trial in adults',
+      publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+      pubdate: '2018',
+    })],
+  })
+  assert.match(english.body, /primary event/i)
+  assert.doesNotMatch(english.body, /mortality signal/i)
+  assert.match(english.body, /no citable matching source/)
+  const withReview = auditConsultAnswer({
+    question: 'Does compound W change clinical events?',
+    lang: 'en',
+    body: 'A later meta-analysis reported a mortality signal [source 1].',
+    candidates: [
+      paper({
+        pmid: '55510021',
+        title: 'Compound W and clinical events: a randomized trial in adults',
+        publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+        pubdate: '2018',
+      }),
+      paper({
+        pmid: '55510022',
+        title: 'Compound W and clinical events',
+        publicationTypes: ['Meta-Analysis'],
+        pubdate: '2022',
+      }),
+    ],
+  })
+  assert.match(withReview.body, /mortality signal/i)
+  assert.equal(withReview.references.find((item) => item.pmid === '55510022').evidenceType, 'Systematic review')
+  assert.equal(withReview.references.some((item) => item.pmid === '55510021'), false)
+
+  const reviewClaim = auditConsultAnswer({
+    question: '化合物 W 的人体研究有哪些？',
+    body: '一篇综述报告了化合物 W 的安全性信号 [来源1]。',
+    candidates: [paper({
+      pmid: '55510031',
+      title: '化合物 W：前景与未决问题',
+      publicationTypes: ['review'],
+    })],
+  })
+  assert.match(reviewClaim.body, /安全性信号/)
+  assert.equal(reviewClaim.references.find((item) => item.pmid === '55510031').evidenceType, '系统综述')
+  const reviewOnPrimary = auditConsultAnswer({
+    question: '化合物 W 的人体研究有哪些？',
+    body: '一篇综述报告了化合物 W 的安全性信号 [来源1]。',
+    candidates: [paper({
+      pmid: '55510032',
+      title: '化合物 W 的随机对照试验',
+      publicationTypes: ['Randomized Controlled Trial', 'Journal Article'],
+    })],
+  })
+  assert.doesNotMatch(reviewOnPrimary.body, /安全性信号/)
+  assert.equal(reviewOnPrimary.references.some((item) => item.pmid === '55510032'), false)
+})
+
+test('PubMed publication types relabel reviews, and a network failure does not drop or invent records', async () => {
+  const fetchImpl = async (url) => {
+    assert.match(String(url), /55520011/)
+    return {
+      ok: true,
+      async json() {
+        return {
+          result: {
+            uids: ['55520011', '55520012', '55520013'],
+            55520011: { uid: '55520011', title: 'trial', pubtype: ['Journal Article', 'Randomized Controlled Trial'] },
+            55520012: { uid: '55520012', title: 'review', pubtype: ['Journal Article', 'Review'] },
+            55520013: { uid: '55520013', title: 'mouse', pubtype: ['Journal Article'] },
+          },
+        }
+      },
+    }
+  }
+  const audited = await auditConsultAnswerResolved({
+    question: '化合物 W 的人体研究有哪些？',
+    body: '一项随机对照试验观察了化合物 W [来源1]。随后的荟萃分析报告了临床事件下降的信号 [来源1]。',
+    candidates: [
+      paper({ pmid: '55520011', title: '化合物 W 的随机对照试验' }),
+      paper({ pmid: '55520012', title: '化合物 W：前景与未决问题' }),
+      paper({ pmid: '55520013', title: '化合物 W 在小鼠中的观察' }),
+    ],
+  }, fetchImpl)
+  assert.equal(audited.references.find((item) => item.pmid === '55520011').evidenceType, '原始研究')
+  assert.doesNotMatch(audited.body, /荟萃分析报告了临床事件下降/)
+  const review = audited.relatedReading.find((item) => item.pmid === '55520012')
+  assert.ok(review)
+  assert.equal(review.evidenceType, '系统综述')
+  assert.equal(audited.references.some((item) => item.pmid === '55520012'), false)
+  const mouse = audited.relatedReading.find((item) => item.pmid === '55520013')
+  assert.ok(mouse)
+  assert.equal(mouse.evidenceType, '原始研究')
+
+  const dated = async (pubdate, pmid) => ({
+    ok: true,
+    async json() {
+      return {
+        result: {
+          uids: ['55520021', pmid],
+          55520021: { uid: '55520021', title: 'trial', pubtype: ['Randomized Controlled Trial'], pubdate: '2018 Jan' },
+          [pmid]: { uid: pmid, title: 'review', pubtype: ['Meta-Analysis', 'Journal Article'], pubdate },
+        },
+      }
+    },
+  })
+  const earlier = await auditConsultAnswerResolved({
+    question: '化合物 W 能否降低临床事件？',
+    body: '随后的荟萃分析报告了死亡风险下降的信号 [来源1]。',
+    candidates: [
+      paper({ pmid: '55520021', title: '化合物 W 与临床事件的随机对照试验' }),
+      paper({ pmid: '55520022', title: '化合物 W 与临床事件' }),
+    ],
+  }, async () => dated('2010 Mar', '55520022'))
+  assert.doesNotMatch(earlier.body, /死亡风险下降的信号/)
+  assert.equal(earlier.references.some((item) => item.pmid === '55520022'), false)
+
+  const later = await auditConsultAnswerResolved({
+    question: '化合物 W 能否降低临床事件？',
+    body: '随后的荟萃分析报告了死亡风险下降的信号 [来源1]。',
+    candidates: [
+      paper({ pmid: '55520021', title: '化合物 W 与临床事件的随机对照试验' }),
+      paper({ pmid: '55520023', title: '化合物 W 与临床事件' }),
+    ],
+  }, async () => dated('2021 May', '55520023'))
+  assert.match(later.body, /死亡风险下降的信号/)
+  assert.equal(later.references.find((item) => item.pmid === '55520023').evidenceType, '系统综述')
+
+  const offline = await auditConsultAnswerResolved({
+    question: '化合物 W 的背景？',
+    body: '背景见 [来源1]。',
+    candidates: [paper({ pmid: '55520002', title: '化合物 W 背景记录' })],
+  }, async () => { throw new Error('offline') })
+  assert.ok(offline.references.some((item) => item.pmid === '55520002'))
+  assert.doesNotMatch(JSON.stringify(offline), /55520999/)
+
+  const missing = await auditConsultAnswerResolved({
+    question: '化合物 W 的背景？',
+    body: '背景见 [来源1]。',
+    candidates: [paper({ pmid: '55520009', title: '化合物 W 背景记录' })],
+  }, async () => ({
+    ok: true,
+    async json() {
+      return { result: { uids: [], 55520009: { error: 'cannot get document summary' } } }
+    },
+  }))
+  assert.equal(missing.references.some((item) => item.pmid === '55520009'), false)
+  assert.doesNotMatch(JSON.stringify(missing), /55520008|10\.9999/)
 })
 
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {

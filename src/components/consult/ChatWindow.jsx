@@ -3,7 +3,7 @@ import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups } from '../../lib/consultText'
-import { presentProfessionalAnswer } from '../../lib/consultCitationAudit'
+import { presentProfessionalAnswer, presentProfessionalAnswerResolved } from '../../lib/consultCitationAudit'
 import {
   blobToBase64,
   canAddAttachment,
@@ -84,6 +84,13 @@ function questionBefore(list, index) {
   return ''
 }
 
+function auditSignature(messages, index, lang, sessionId) {
+  const message = messages[index] || {}
+  const sources = Array.isArray(message.sources) ? message.sources : []
+  const ids = sources.map((item) => item?.pmid || item?.doi || item?.title || '').join('|')
+  return `${sessionId || ''}|${index}|${lang}|${questionBefore(messages, index)}|${message.content || ''}|${ids}`
+}
+
 function mapStoredMessage(row) {
   return {
     id: row.id || '',
@@ -135,6 +142,8 @@ export default function ChatWindow({
   const draftAppliedRef = useRef(false)
   const sessionRef = useRef(sessionId)
   sessionRef.current = sessionId
+  const resolvedRef = useRef(new Map())
+  const [auditTick, setAuditTick] = useState(0)
   const recRef = useRef(null)
   const streamRef = useRef(null)
   const chunksRef = useRef([])
@@ -199,6 +208,41 @@ export default function ChatWindow({
       cancelled = true
     }
   }, [sessionIdProp, token])
+
+  useEffect(() => {
+    if (!isProfessional || sending) return undefined
+    let cancelled = false
+    const jobs = []
+    messages.forEach((message, index) => {
+      if (message?.role !== 'assistant' || !message.content) return
+      const signature = auditSignature(messages, index, lang, sessionId)
+      if (resolvedRef.current.has(signature)) return
+      jobs.push({ signature, index, message })
+    })
+    if (!jobs.length) return undefined
+    ;(async () => {
+      for (const job of jobs) {
+        const input = {
+          question: questionBefore(messages, job.index),
+          body: job.message.content,
+          candidates: job.message.sources || [],
+          lang,
+        }
+        let result
+        try {
+          result = await presentProfessionalAnswerResolved(input)
+        } catch {
+          result = presentProfessionalAnswer(input)
+        }
+        if (cancelled) return
+        resolvedRef.current.set(job.signature, result)
+        setAuditTick((n) => n + 1)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [messages, lang, isProfessional, sending, sessionId])
 
   async function sendMessage(raw) {
     if (previewLocked) return
@@ -656,13 +700,15 @@ export default function ChatWindow({
         ) : null}
         {loadingHistory ? null : messages.map((m, i) => {
           const streaming = sending && i === messages.length - 1
+          const signature = m.role === 'assistant' ? auditSignature(messages, i, lang, sessionId) : ''
+          const resolved = signature && auditTick >= 0 ? resolvedRef.current.get(signature) : null
           const gated = m.role === 'assistant' && isProfessional && !streaming
-            ? presentProfessionalAnswer({
+            ? (resolved || presentProfessionalAnswer({
               question: questionBefore(messages, i),
               body: m.content || '',
               candidates: m.sources || [],
               lang,
-            })
+            }))
             : null
           return (
           <MessageBubble

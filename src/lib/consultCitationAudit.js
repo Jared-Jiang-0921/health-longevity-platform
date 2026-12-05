@@ -9,9 +9,15 @@
  * - 点名试验、具体人数或终点数字、方法学或试验结果，不能只靠教科书、讲义或科普书；
  *   留下该主张时，「参考文献」里要有对得上的原始论文或官方报告，否则改写掉主张。
  * - 正文仍在讲研究、试验或文献发现，而又没有任何参考文献时，写明「本节未附参考文献」。
- * - 来源类型按文献本身标注，原始研究不得标成系统综述。
+ * - 来源类型按文献本身标注，同一条规则用于「参考文献」和「相关阅读」。
+ *   题名、Cochrane 记录、出版类型或其他等价元数据写明综述或荟萃时标为系统综述；
+ *   期刊原始研究标为原始研究。动物实验没有这些综述标记时仍标为原始研究。
+ * - 正文如果陈述后来的综述或荟萃分析里的发现，「参考文献」里要有对得上的综述或荟萃来源。
+ *   另一篇原始试验不能顶上，只出现在「相关阅读」里的条目也不算支撑；对不上就改写或删去该主张。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  */
+
+import { lookupPmidRecords } from './consultCitationVerify.js'
 
 const CITE_RE = /\[(?:来源|source|源|P)\s*(\d+)\]/gi
 const CITE_TOKEN_RE = /\{\{cite:([^}]+)\}\}/g
@@ -51,6 +57,7 @@ const COPY = {
     quantitative: '有来源给出具体人数、实验室数量或终点数字，但没有可核对的原始论文或官方报告，此处不转述这些数字。',
     method: '有来源转述方法学或试验结果，但没有可核对的原始论文或官方报告，此处不转述该结果。',
     literature: '有句子提到研究或文献里的发现，但没有可核对的出处，此处不转述这些发现。',
+    synthesis: '有句子提到后来的综述或荟萃分析中的发现，但没有可核对的对应文献，此处不转述这些发现。',
     emptyNotice: '本节未附参考文献。',
     refsHeading: '参考文献',
     relatedHeading: '相关阅读（这些条目未被正文引用，未必支撑其中的具体主张）',
@@ -70,6 +77,7 @@ const COPY = {
     quantitative: 'Specific counts or endpoint numbers were mentioned, but no primary paper or official report was retrieved, so those numbers are not restated.',
     method: 'A methods or trial result was mentioned, but no primary paper or official report was retrieved, so that result is not restated.',
     literature: 'A sentence reported a literature finding, but no citable source was retrieved, so that finding is not restated.',
+    synthesis: 'A sentence reported a finding from a later review or meta-analysis, but no citable matching source was retrieved, so that finding is not restated.',
     emptyNotice: 'This section has no reference list.',
     refsHeading: 'References',
     relatedHeading: 'Further reading (not cited in the answer, and not evidence for a specific sentence)',
@@ -191,29 +199,66 @@ function extractDoi(item) {
   return found ? found[0].replace(/[.,;]+$/, '') : ''
 }
 
+function flattenTypeValues(raw, out) {
+  if (raw == null || raw === '') return
+  if (Array.isArray(raw)) {
+    for (const item of raw) flattenTypeValues(item, out)
+    return
+  }
+  if (typeof raw === 'object') {
+    flattenTypeValues(raw.pubType ?? raw.pubtype ?? raw.publicationType ?? raw.publicationTypes, out)
+    return
+  }
+  const text = String(raw).trim()
+  if (text) out.push(text)
+}
+
 function typeText(item) {
-  const raw = item?.publicationTypes ?? item?.publicationType ?? item?.pubtype ?? item?.pubType ?? item?.articleType ?? item?.pubtypes ?? ''
-  if (Array.isArray(raw)) return raw.join(' ')
-  return String(raw || '')
+  const chunks = []
+  const fields = [
+    item?.publicationTypes,
+    item?.publicationType,
+    item?.publication_types,
+    item?.pubtype,
+    item?.pubType,
+    item?.pubtypes,
+    item?.pub_type,
+    item?.articleType,
+    item?.articleTypes,
+    item?.pubTypeList,
+  ]
+  for (const field of fields) flattenTypeValues(field, chunks)
+  return chunks.join(' ')
+}
+
+function publicationTypesIndicateReview(types) {
+  const blob = String(types || '')
+  if (!blob.trim()) return false
+  if (/系统综述|系统评价|荟萃|元分析/.test(blob)) return true
+  if (/(?:^|[\s,;，；/])综述(?:$|[\s,;，；/])/.test(blob)) return true
+  return /\b(?:systematic\s+reviews?|meta-?\s*analyses|meta-?\s*analysis|scoping\s+reviews?|narrative\s+reviews?|literature\s+reviews?|umbrella\s+reviews?|reviews?)\b/i.test(blob)
+}
+
+function titleIndicatesReview(title) {
+  return /systematic review|meta-analysis|meta analysis|scoping review|narrative review|literature review|umbrella review|\ba review\b|\breview of\b|系统综述|系统评价|荟萃/i.test(title || '')
 }
 
 /**
- * 来源类型跟文献本身走，不把原始研究默认写成系统综述。
- * 系统综述只在题名、Cochrane 或出版类型写明综述/荟萃时使用。
- * 其余期刊论文标为原始研究，这样动物实验和临床试验不会被标成系统综述。
+ * 来源类型跟文献本身走。系统综述只在题名、Cochrane 记录、出版类型或期刊名写明综述/荟萃时使用。
+ * 其余期刊论文标为原始研究，动物实验不会因为只是一篇论文就被标成系统综述。
+ * 「参考文献」和「相关阅读」都用这个结果。
  */
 function evidenceTypeKeyOf(item, title) {
-  const explicit = String(item?.evidenceTypeKey || '')
-  if (['primary', 'review', 'regulatory', 'textbook', 'popular'].includes(explicit)) return explicit
   const types = typeText(item)
-  const blob = `${title} ${item?.url || ''} ${types}`
+  const blob = `${title} ${item?.url || ''} ${item?.journal || ''} ${types}`
+  if (item?.kind === 'cochrane' || publicationTypesIndicateReview(types)) return 'review'
+  if (/cochrane database of systematic reviews|cochrane database syst rev/i.test(blob)) return 'review'
   if (/fda\.gov|ema\.europa|nmpa\.gov(?:\.cn)?|gov\.uk|药品说明书|prescribing information|监管文件|regulatory document/i.test(blob)) {
     return 'regulatory'
   }
-  const strongReview = item?.kind === 'cochrane'
-    || /systematic review|meta-analysis|meta analysis|scoping review|narrative review|literature review|umbrella review|\ba review\b|\breview of\b|系统综述|系统评价|荟萃/i.test(`${title} ${types}`)
-    || /\b(Review|Systematic Review|Meta-Analysis)\b/.test(types)
-  if (strongReview) return 'review'
+  if (titleIndicatesReview(title)) return 'review'
+  const explicit = String(item?.evidenceTypeKey || '')
+  if (['primary', 'review', 'regulatory', 'textbook', 'popular'].includes(explicit)) return explicit
   const strongPrimary = /randomized|randomised|placebo-controlled|cohort study|case-control|cross-sectional|\bmice\b|\bmouse\b|\bmurine\b|\brats?\b|小鼠|大鼠|随机对照|安慰剂|队列研究|病例对照/i.test(title)
   const weakReview = /\ban update\b|\boverview\b|\bmini-review\b|state of the art|current perspectives|综述|述评|研究进展/i.test(title)
   if (strongPrimary) return 'primary'
@@ -263,6 +308,7 @@ function normalizeCandidate(item, index, lang, rejectPmids) {
     page: item?.page || '',
     evidenceTypeKey,
     evidenceType: labelsFor(lang)[evidenceTypeKey] || labelsFor(lang).textbook,
+    publicationTypes: typeText(item),
     rejected: rejected || !title,
     fromCatalog: Boolean(item?.fromCatalog),
     sourceIndex: index,
@@ -627,13 +673,136 @@ function isUnsourcedFinding(line) {
   return true
 }
 
+const SYNTHESIS_NOUN = '系统综述|系统评价|荟萃分析|元分析|meta-?\\s*分析|汇总分析|合并分析|伞状综述|范围综述|叙述性综述|文献综述|综述|meta-?analyses|meta-?analysis|systematic\\s+reviews?|scoping\\s+reviews?|narrative\\s+reviews?|umbrella\\s+reviews?|literature\\s+reviews?|pooled\\s+analysis'
+const SYNTHESIS_VERB = '指出|显示|表明|提示|发现|报告|认为|得出|showed|shown|found|reported|suggested|concluded'
+const LATER_SYNTHESIS = '后来的|随后的|后续的|更新的|更新荟萃|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
+
+function isSynthesisClaim(line) {
+  const bare = stripCites(line)
+  if (!bare || /不转述|未检索到|本节未附|没有可核对|不点名|不写出具体用量/.test(bare)) return false
+  if (new RegExp(`(?:没有|尚无|缺乏|不是|并非)[^。\\n]{0,8}(?:系统综述|系统评价|荟萃分析|元分析|综述)|no\\s+(?:systematic\\s+review|meta-?analysis)|not\\s+a\\s+(?:systematic\\s+review|meta-?analysis)`, 'i').test(bare)) {
+    return false
+  }
+  const nounThenVerb = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_VERB})`, 'i')
+  const laterThenVerb = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_VERB}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
+  return nounThenVerb.test(bare) || laterThenVerb.test(bare)
+}
+
+function recordYear(record) {
+  const found = String(record?.pubdate || record?.year || '').match(/(?:19|20)\d{2}/)
+  return found ? Number(found[0]) : 0
+}
+
+function claimedSynthesisYear(line) {
+  const match = line.match(/(?:((?:19|20)\d{2})\s*年?[^。\n]{0,16}(?:荟萃|综述|meta-?analysis|systematic\s+review))|(?:(?:荟萃分析|系统综述|系统评价|meta-?analysis|systematic\s+review)[^。\n]{0,16}((?:19|20)\d{2}))/i)
+  if (!match) return 0
+  return Number(match[1] || match[2])
+}
+
+function synthesisEligible(record, line, question, cited) {
+  if (!record || record.rejected || !record.title || record.evidenceTypeKey !== 'review') return false
+  if (!speciesOk(record, line)) return false
+  const rel = relevance(record, question)
+  if (rel === 'no') return false
+  if (rel === 'unknown' && !cited) return false
+  return true
+}
+
+function recordBlob(record) {
+  return `${record?.title || ''} ${typeText(record)} ${record?.journal || ''}`
+}
+
+function claimWantsMeta(line) {
+  return /荟萃|元分析|meta-?\s*分析|meta-?\s*analysis|pooled\s+analysis/i.test(line)
+}
+
+function recordIsMeta(record) {
+  return /荟萃|元分析|meta-?\s*分析|meta-?\s*analysis|pooled\s+analysis/i.test(recordBlob(record))
+}
+
+function claimWantsSystematic(line) {
+  return /系统综述|系统评价|systematic\s+review/i.test(line)
+}
+
+function recordIsSystematic(record) {
+  if (record?.kind === 'cochrane') return true
+  return /系统综述|系统评价|systematic\s+review|cochrane database/i.test(recordBlob(record)) || recordIsMeta(record)
+}
+
+function findSynthesisSource(line, ctx) {
+  const cited = markerRecords(line, ctx.byIndex)
+  const citedKeys = new Set(cited.map((record) => record.key))
+  let list = ctx.pool.filter((record) => synthesisEligible(record, line, ctx.question, citedKeys.has(record.key)))
+  if (claimWantsMeta(line)) list = list.filter(recordIsMeta)
+  else if (claimWantsSystematic(line)) list = list.filter(recordIsSystematic)
+  const names = namedStudies(line)
+  if (names.length) {
+    const named = list.filter((record) => names.some((name) => titleHasName(record, name)))
+    if (!named.length) return null
+    list = named
+  }
+  const claimedYear = claimedSynthesisYear(line)
+  if (claimedYear) {
+    const exact = list.filter((record) => recordYear(record) === claimedYear)
+    if (exact.length) list = exact
+    else if (list.some((record) => recordYear(record))) return null
+  } else if (new RegExp(LATER_SYNTHESIS, 'i').test(line)) {
+    const floor = Math.max(0, ...cited
+      .filter((record) => record.evidenceTypeKey === 'primary')
+      .map((record) => recordYear(record)))
+    if (floor) list = list.filter((record) => !recordYear(record) || recordYear(record) >= floor)
+  }
+  if (!list.length) return null
+  const citedReview = list.find((record) => citedKeys.has(record.key))
+  if (citedReview) return citedReview
+  list.sort((a, b) => recordYear(b) - recordYear(a))
+  return list[0]
+}
+
+function bindOrRewriteSynthesis(line, ctx) {
+  const match = findSynthesisSource(line, ctx)
+  if (match) return bind(line, [match], false, ctx.copy)
+  const tail = limitTail(stripCites(line))
+  if (!tail || ctx.copy.synthesis.includes(tail)) return ctx.copy.synthesis
+  return `${ctx.copy.synthesis}${/^[但而]/.test(tail) ? '' : '，'}${tail}`
+}
+
 function stripCites(line) {
   return line.replace(CITE_RE, '').replace(CITE_TOKEN_RE, '').replace(/\s{2,}/g, ' ').trim()
 }
 
-function rewriteSentence(sentence, ctx) {
+function rewriteMixedClauses(line, ctx) {
+  const parts = line.split(/([，；;]|,(?!\d))/)
+  const bodies = parts.filter((_, index) => index % 2 === 0)
+  const anySynthesis = bodies.some((part) => isSynthesisClaim(part))
+  const anyOther = bodies.some((part) => part.trim() && !isSynthesisClaim(part))
+  if (!anySynthesis || !anyOther) return null
+  let out = ''
+  for (let i = 0; i < parts.length; i += 1) {
+    if (i % 2 === 1) out += parts[i]
+    else out += rewriteSentence(parts[i], ctx, true)
+  }
+  return out
+}
+
+function rewriteSentence(sentence, ctx, nested = false) {
   const line = sentence.trim()
   if (!line) return sentence
+  if (!nested && !/\|/.test(line)) {
+    const mixed = rewriteMixedClauses(line, ctx)
+    if (mixed != null) return mixed
+    if (isSynthesisClaim(line) && /\.\s+[A-Z]/.test(line)) {
+      const bits = line.split(/(\.\s+(?=[A-Z]))/)
+      if (bits.length > 1) {
+        let out = ''
+        for (let i = 0; i < bits.length; i += 2) {
+          out += rewriteSentence(bits[i] || '', ctx, true) + (bits[i + 1] || '')
+        }
+        return out
+      }
+    }
+  }
+  if (isSynthesisClaim(line)) return bindOrRewriteSynthesis(line, ctx)
   const special = rewriteSpecial(line, ctx.pool, ctx.copy, ctx.question)
   if (special != null) return special
   if (CLOCK_NAME_RE.test(line)) return stripCites(line)
@@ -842,6 +1011,70 @@ export function auditConsultAnswer({
 
 export function presentProfessionalAnswer(input) {
   const audited = auditConsultAnswer(input)
+  return {
+    content: audited.body,
+    sources: audited.references,
+    relatedReading: audited.relatedReading,
+    audit: audited.audit,
+  }
+}
+
+const TYPE_FIELDS = [
+  'publicationType',
+  'publication_types',
+  'pubtype',
+  'pubType',
+  'pubtypes',
+  'pub_type',
+  'articleType',
+  'articleTypes',
+  'pubTypeList',
+  'evidenceTypeKey',
+]
+
+function applyLookedUpTypes(candidates, records) {
+  return candidates.map((item) => {
+    const pmid = extractPmid(item)
+    const row = pmid ? records.get(pmid) : null
+    if (!row || row.exists !== true) return item
+    const next = { ...item }
+    if (row.pubdate && !next.pubdate && !next.year) next.pubdate = row.pubdate
+    if (!row.publicationTypes?.length) return next
+    next.publicationTypes = row.publicationTypes
+    for (const key of TYPE_FIELDS) delete next[key]
+    return next
+  })
+}
+
+/**
+ * 网站咨询和连接器共用：能连上 PubMed 时先补出版类型，再审计。
+ * 连不上时不删已经能审计的条目，也不编造 PMID。
+ */
+export async function auditConsultAnswerResolved(input = {}, fetchImpl = fetch) {
+  const list = Array.isArray(input.candidates) ? input.candidates : candidatesFromMeta(input.candidates)
+  const pmids = []
+  for (const item of list) {
+    const id = extractPmid(item)
+    if (id && !pmids.includes(id)) pmids.push(id)
+  }
+  let candidates = list
+  const rejectPmids = [...(input.rejectPmids || []).map(String)]
+  try {
+    const looked = await lookupPmidRecords(pmids, fetchImpl)
+    if (looked.reachable) {
+      candidates = applyLookedUpTypes(list, looked.records)
+      for (const [id, row] of looked.records) {
+        if (row.exists === false && !rejectPmids.includes(id)) rejectPmids.push(id)
+      }
+    }
+  } catch {
+    candidates = list
+  }
+  return auditConsultAnswer({ ...input, candidates, rejectPmids })
+}
+
+export async function presentProfessionalAnswerResolved(input, fetchImpl = fetch) {
+  const audited = await auditConsultAnswerResolved(input, fetchImpl)
   return {
     content: audited.body,
     sources: audited.references,
