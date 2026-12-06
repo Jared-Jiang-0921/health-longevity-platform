@@ -16,7 +16,10 @@
  *   出版类型为社论、评论或读者来信时标为「社论/评论」，不能标成原始研究。
  * - 正文如果陈述后来的综述或荟萃分析里的发现，「参考文献」里要有对得上的综述或荟萃来源。
  *   另一篇原始试验不能顶上，更早的综述也不能顶上后来的荟萃；只出现在「相关阅读」里的条目也不算支撑。
- *   年份下限取正文里已引用的原始研究，以及「某年前后/之后」。对不上就改写，不转述该发现。
+ *   年份下限取正文里已引用的原始研究、「某年前后/之后」，以及正文点名且已核对的主键试验年份。
+ *   候选没写出版年，或 [来源N] 没指到那条主键时，仍用这个下限。
+ *   下限算不出来时，不能把后来或更新后的荟萃改绑到任意一篇综述。对不上就改写，不转述该发现。
+ *   「荟萃分析后不再有统计学意义」这种没有「发现/显示」的说法，包括表格单元格，同样算这类发现。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  */
 
@@ -698,6 +701,7 @@ function isUnsourcedFinding(line) {
 
 const SYNTHESIS_NOUN = '系统综述|系统评价|荟萃分析|元分析|meta-?\\s*分析|汇总分析|合并分析|伞状综述|范围综述|叙述性综述|文献综述|综述|meta-?analyses|meta-?analysis|systematic\\s+reviews?|scoping\\s+reviews?|narrative\\s+reviews?|umbrella\\s+reviews?|literature\\s+reviews?|pooled\\s+analysis'
 const SYNTHESIS_VERB = '指出|显示|表明|提示|发现|报告|认为|得出|showed|shown|found|reported|suggested|concluded'
+const SYNTHESIS_RESULT = `${SYNTHESIS_VERB}|不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant`
 const LATER_SYNTHESIS = '后来的|随后的|后续的|更新的|更新荟萃|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
 
 function isAddedTrialsClaim(line) {
@@ -708,9 +712,17 @@ function isAddedTrialsClaim(line) {
   return /\d+\s*(?:additional|further|more|new)\s+(?:randomized(?:\s+controlled)?\s+trials?|rcts?)\b/i.test(bare)
 }
 
+function isAfterNewTrialsClaim(line) {
+  const bare = stripCites(line)
+  if (/(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,8}(?:这些|若干|多项|一批|新的|新)[^。\n|，,；;]{0,6}试验/.test(bare)) {
+    return true
+  }
+  return /(?:after|following)\s+(?:these|those|the)\s+(?:new\s+)?(?:trials?|studies|rcts?)/i.test(bare)
+}
+
 function isLaterSynthesisClaim(line) {
   const bare = stripCites(line)
-  return new RegExp(LATER_SYNTHESIS, 'i').test(bare) || isAddedTrialsClaim(bare)
+  return new RegExp(LATER_SYNTHESIS, 'i').test(bare) || isAddedTrialsClaim(bare) || isAfterNewTrialsClaim(bare)
 }
 
 function isSynthesisClaim(line) {
@@ -719,9 +731,9 @@ function isSynthesisClaim(line) {
   if (new RegExp(`(?:没有|尚无|缺乏|不是|并非)[^。\\n]{0,8}(?:系统综述|系统评价|荟萃分析|元分析|综述)|no\\s+(?:systematic\\s+review|meta-?analysis)|not\\s+a\\s+(?:systematic\\s+review|meta-?analysis)`, 'i').test(bare)) {
     return false
   }
-  const nounThenVerb = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_VERB})`, 'i')
-  const laterThenVerb = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_VERB}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
-  return nounThenVerb.test(bare) || laterThenVerb.test(bare) || isAddedTrialsClaim(bare)
+  const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
+  const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
+  return nounThenResult.test(bare) || laterThenResult.test(bare) || isAddedTrialsClaim(bare)
 }
 
 function recordYear(record) {
@@ -744,17 +756,29 @@ function timelineYears(text) {
 
 function laterAnchorYear(line, ctx) {
   const years = []
+  const pushYear = (record) => {
+    const year = recordYear(record)
+    if (year) years.push(year)
+  }
   const pushPrimaryYears = (text) => {
     for (const record of markerRecords(text, ctx.byIndex)) {
       if (record.evidenceTypeKey !== 'primary') continue
-      const year = recordYear(record)
-      if (year) years.push(year)
+      pushYear(record)
     }
   }
   pushPrimaryYears(line)
   if (ctx.body && ctx.body !== line) pushPrimaryYears(ctx.body)
   years.push(...timelineYears(line))
   if (ctx.body && ctx.body !== line) years.push(...timelineYears(ctx.body))
+  const answer = ctx.body || line
+  for (const primary of ctx.checkedPrimaries || []) {
+    if (typeof primary.when !== 'function' || !primary.when(ctx.question || '', answer)) continue
+    const pmid = String(primary.pmid || '')
+    const record = (ctx.pool || []).find((item) => (
+      item.pmid === pmid && !item.rejected && item.evidenceTypeKey === 'primary'
+    ))
+    if (record) pushYear(record)
+  }
   return years.length ? Math.max(...years) : 0
 }
 
@@ -808,7 +832,8 @@ function findSynthesisSource(line, ctx) {
     else if (list.some((record) => recordYear(record))) return null
   } else if (laterClaim) {
     const floor = laterAnchorYear(line, ctx)
-    if (floor) list = list.filter((record) => recordYear(record) >= floor)
+    if (!floor) return null
+    list = list.filter((record) => recordYear(record) >= floor)
   }
   if (!list.length) return null
   const citedReview = list.find((record) => citedKeys.has(record.key))
@@ -848,6 +873,11 @@ function rewriteMixedClauses(line, ctx) {
     const prev = units[units.length - 1]
     if (prev && prev.later && item.text.trim() && isSynthesisResultTail(item.text)) {
       prev.items.push(item)
+      continue
+    }
+    if (prev && prev.later && !prev.synthesis && item.text.trim() && isSynthesisClaim(item.text)) {
+      prev.items.push(item)
+      prev.synthesis = true
       continue
     }
     units.push({
@@ -1080,7 +1110,7 @@ export function auditConsultAnswer({
     pool.push(normalizeCandidate({ ...primary, kind: 'pubmed', fromCatalog: true }, 0, lang, rejected))
     pool[pool.length - 1].fromCatalog = true
   }
-  const ctx = { pool, byIndex, copy, question, body: stripped }
+  const ctx = { pool, byIndex, copy, question, body: stripped, checkedPrimaries }
   const rewritten = stripped.split('\n').map((line) => rewriteLine(line, ctx)).join('\n')
   const withClocks = redactClockCatalog(rewritten, pool, copy)
   const referenceRecords = collectReferences(withClocks, pool)
