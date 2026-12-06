@@ -807,6 +807,31 @@
   color: var(--color-text-muted);
 }
 
+.msg-audit-label {
+  display: block;
+  margin-top: 0.85rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+}
+
+.msg-audit-label:first-child {
+  margin-top: 0;
+}
+
+.msg-unknown-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+  color: var(--color-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+
+.msg-unknown-list li + li {
+  margin-top: 0.35rem;
+}
+
 .source-card {
   margin-top: 0.65rem;
   padding: 0.65rem 0.75rem;

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import { fetchConsultFeedbackAdmin } from '../lib/consultApi'
+import { FEEDBACK_REASON_CODES, summarizeConsultFeedback } from '../lib/consultEvalRecord'
 import './AdminUsers.css'
 
 const LIMIT = 30
@@ -26,6 +27,10 @@ export default function AdminConsultFeedback() {
       refresh: '刷新',
       total: '共',
       rows: '条',
+      pageBreakdown: '本页',
+      withSources: '有来源',
+      withoutSources: '无来源',
+      countsNote: '原因计数只统计当前这一页。上方的合计是接口返回的总条数。',
       created: '时间',
       reason: '原因',
       user: '用户',
@@ -49,6 +54,10 @@ export default function AdminConsultFeedback() {
       refresh: 'Refresh',
       total: 'Total',
       rows: '',
+      pageBreakdown: 'This page',
+      withSources: 'With sources',
+      withoutSources: 'No sources',
+      countsNote: 'Reason counts cover the rows on this page. The total is the full count returned by the API.',
       created: 'Time',
       reason: 'Reason',
       user: 'User',
@@ -75,6 +84,8 @@ export default function AdminConsultFeedback() {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  const summary = useMemo(() => summarizeConsultFeedback(list, total), [list, total])
 
   const token = getToken()
   const headers = useMemo(() => {
@@ -135,7 +146,17 @@ export default function AdminConsultFeedback() {
         <button type="button" className="admin-users-btn secondary" onClick={load} disabled={loading}>
           {t.refresh}
         </button>
-        <span> {t.total} {total} {t.rows}</span>
+        <span> {t.total} {summary.total} {t.rows}</span>
+      </p>
+      <p className="admin-feedback-note">{t.countsNote}</p>
+      <p className="admin-feedback-counts" aria-live="polite">
+        <span>{t.pageBreakdown} {summary.pageCount} {t.rows}</span>
+        {FEEDBACK_REASON_CODES.map((code) => (
+          <span key={code}>{t[code]} {summary.reasons[code]}</span>
+        ))}
+        <span>{t.none} {summary.reasons.none}</span>
+        <span>{t.withSources} {summary.withSources}</span>
+        <span>{t.withoutSources} {summary.withoutSources}</span>
       </p>
       {error ? <p className="chat-error" role="alert">{error}</p> : null}
       <div className="admin-users-table-wrap">

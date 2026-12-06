@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
-import { stripBibliographySection, parseFollowups, normalizeFollowups } from '../../lib/consultText'
-import { presentProfessionalAnswer, presentProfessionalAnswerResolved } from '../../lib/consultCitationAudit'
+import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
+import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
+import { recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
 import {
   blobToBase64,
   canAddAttachment,
@@ -84,6 +85,10 @@ function questionBefore(list, index) {
   return ''
 }
 
+function randomEvalId() {
+  return `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+}
+
 function auditSignature(messages, index, lang, sessionId) {
   const message = messages[index] || {}
   const sources = Array.isArray(message.sources) ? message.sources : []
@@ -92,13 +97,15 @@ function auditSignature(messages, index, lang, sessionId) {
 }
 
 function mapStoredMessage(row) {
+  const restored = restoreStoredFollowups(row)
   return {
     id: row.id || '',
     role: row.role,
-    content: row.content || '',
+    content: restored.content,
     sources: row.role === 'assistant' ? flattenStoredSources(row.sources) : [],
     blocked: Boolean(row.blocked),
     downvoted: row.feedback_reason != null,
+    followups: restored.followups,
   }
 }
 
@@ -143,6 +150,8 @@ export default function ChatWindow({
   const sessionRef = useRef(sessionId)
   sessionRef.current = sessionId
   const resolvedRef = useRef(new Map())
+  const pendingEvalRef = useRef(new Set())
+  const recordedEvalRef = useRef(new Set())
   const [auditTick, setAuditTick] = useState(0)
   const recRef = useRef(null)
   const streamRef = useRef(null)
@@ -209,6 +218,17 @@ export default function ChatWindow({
     }
   }, [sessionIdProp, token])
 
+  function rememberAudit(message, result) {
+    const id = message?.evalId
+    if (!id || !pendingEvalRef.current.has(id) || recordedEvalRef.current.has(id)) return
+    recordedEvalRef.current.add(id)
+    pendingEvalRef.current.delete(id)
+    recordConsultAudit({
+      audit: result?.audit,
+      retrievalError: message?.ragError,
+    })
+  }
+
   useEffect(() => {
     if (!isProfessional || sending) return undefined
     let cancelled = false
@@ -216,7 +236,11 @@ export default function ChatWindow({
     messages.forEach((message, index) => {
       if (message?.role !== 'assistant' || !message.content) return
       const signature = auditSignature(messages, index, lang, sessionId)
-      if (resolvedRef.current.has(signature)) return
+      const cached = resolvedRef.current.get(signature)
+      if (cached) {
+        rememberAudit(message, cached)
+        return
+      }
       jobs.push({ signature, index, message })
     })
     if (!jobs.length) return undefined
@@ -236,6 +260,7 @@ export default function ChatWindow({
         }
         if (cancelled) return
         resolvedRef.current.set(job.signature, result)
+        rememberAudit(job.message, result)
         setAuditTick((n) => n + 1)
       }
     })()
@@ -462,6 +487,17 @@ export default function ChatWindow({
       clearTimeout(timer)
       setSending(false)
       abortRef.current = null
+      if (isProfessional) {
+        const evalId = randomEvalId()
+        setMessages((prev) => {
+          const last = prev[prev.length - 1]
+          if (last?.role !== 'assistant' || !String(last.content || '').trim() || last.evalId) return prev
+          pendingEvalRef.current.add(evalId)
+          const next = [...prev]
+          next[next.length - 1] = { ...last, evalId }
+          return next
+        })
+      }
     }
   }
 
@@ -654,6 +690,7 @@ export default function ChatWindow({
     if (!sid) return
     try {
       await submitConsultFeedback(token, { sessionId: sid, messageId, reason: reason || '' })
+      recordConsultFeedback(reason || '')
       setMessages((prev) => prev.map((row) => (
         row.id === messageId ? { ...row, downvoted: true } : row
       )))
@@ -702,6 +739,7 @@ export default function ChatWindow({
           const streaming = sending && i === messages.length - 1
           const signature = m.role === 'assistant' ? auditSignature(messages, i, lang, sessionId) : ''
           const resolved = signature && auditTick >= 0 ? resolvedRef.current.get(signature) : null
+          // 已知 / 未知只用于专业咨询。自我健康促进和中医不跑这层文献结构。
           const gated = m.role === 'assistant' && isProfessional && !streaming
             ? (resolved || presentProfessionalAnswer({
               question: questionBefore(messages, i),
@@ -710,26 +748,31 @@ export default function ChatWindow({
               lang,
             }))
             : null
+          const view = gated ? professionalAnswerView(gated, { blocked: Boolean(m.blocked), lang }) : null
+          const notices = gated
+            ? professionalConsultNotices({
+              references: gated.sources,
+              retrievalError: m.ragError,
+              lang,
+              body: gated.content,
+            })
+            : { sourcesEmpty: '', sourcesError: '' }
           return (
           <MessageBubble
             key={`${m.role}-${i}`}
             role={m.role}
-            content={gated ? gated.content : m.content}
+            content={view ? view.known : (gated ? gated.content : m.content)}
+            auditKnownLabel={view?.knownHeading || ''}
+            auditUnknownLabel={view?.unknownHeading || ''}
+            auditUnknown={view?.unknown || []}
             attachments={m.attachments}
             sources={streaming ? [] : (gated ? gated.sources : (m.sources || []))}
             relatedReading={gated ? gated.relatedReading : []}
             relatedLabel={copy.relatedReading}
             relatedNote={copy.relatedReadingNote}
             sourcesLabel={copy.sources}
-            sourcesEmpty={
-              i === messages.length - 1
-                ? (sending
-                  ? ''
-                  : m.ragError
-                    ? (copy.sourcesError || copy.sourcesEmpty)
-                    : copy.sourcesEmpty)
-                : ''
-            }
+            sourcesEmpty={notices.sourcesEmpty}
+            sourcesError={notices.sourcesError}
             exportable={m.role === 'assistant' && Boolean(m.content) && !(sending && i === messages.length - 1)}
             downloadLabel={copy.downloadWord}
             downloadBusy={copy.downloadBusy}

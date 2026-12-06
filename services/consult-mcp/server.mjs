@@ -10,6 +10,7 @@ import { createToken, getUserById, verifyPassword, verifyToken } from '../../lib
 import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
 import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
+import { recordConsultAudit } from '../../src/lib/consultEvalRecord.js'
 
 const HOST = process.env.MCP_HOST || '127.0.0.1'
 const PORT = Number(process.env.MCP_PORT || 3002)
@@ -605,7 +606,9 @@ async function askConsult(token, args) {
   const clipped = text.slice(0, 12000)
   const candidates = candidatesFromMeta(meta)
   const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang })
-  const visible = formatAuditedConsultText(audited, lang)
+  const retrievalError = meta?.rag?.error == null ? '' : String(meta.rag.error)
+  recordConsultAudit({ audit: audited.audit, retrievalError })
+  const visible = formatAuditedConsultText(audited, lang, { retrievalError })
   const parts = [
     visible,
     foundSession ? `session_id: ${foundSession}` : '',
