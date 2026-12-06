@@ -733,6 +733,203 @@ test('PubMed publication types relabel reviews, and a network failure does not d
   assert.doesNotMatch(JSON.stringify(missing), /55520008|10\.9999/)
 })
 
+test('editorials, comments, and letters are not labeled as original research', () => {
+  const question = '化合物 W 的讨论有哪些？'
+  const audited = auditConsultAnswer({
+    question,
+    body: '这些记录讨论了化合物 W，但不能单独当成疗效证据 [来源1][来源2][来源3]。',
+    candidates: [
+      paper({
+        pmid: '37470774',
+        title: '化合物 W：预测的下一步？',
+        publicationTypes: ['Editorial', "Research Support, Non-U.S. Gov't", 'Comment'],
+        evidenceTypeKey: 'primary',
+      }),
+      paper({
+        pmid: '55530011',
+        title: '关于化合物 W 的一封来信',
+        publicationTypes: ['Letter', 'Journal Article'],
+      }),
+      paper({
+        pmid: '55530012',
+        title: '化合物 W 的短评',
+        publicationTypes: ['Comment', 'Journal Article'],
+      }),
+      paper({
+        pmid: '38896587',
+        title: '化合物 W 与心血管',
+        publicationTypes: ['Editorial'],
+        evidenceTypeKey: 'primary',
+      }),
+      paper({
+        pmid: '55530013',
+        title: '化合物 W 的读者来信',
+        publicationTypes: ['Letter'],
+      }),
+      paper({
+        pmid: '55530014',
+        title: '化合物 W 的另一则评论',
+        publicationTypes: ['Comment'],
+      }),
+    ],
+  })
+  const expectCommentary = (list, pmid) => {
+    const item = list.find((row) => row.pmid === pmid)
+    assert.ok(item, pmid)
+    assert.equal(item.evidenceType, '社论/评论')
+    assert.notEqual(item.evidenceType, '原始研究')
+    assert.notEqual(item.evidenceType, '系统综述')
+  }
+  for (const pmid of ['37470774', '55530011', '55530012']) expectCommentary(audited.references, pmid)
+  for (const pmid of ['38896587', '55530013', '55530014']) expectCommentary(audited.relatedReading, pmid)
+  const text = formatAuditedConsultText(audited)
+  assert.match(text, /参考文献[\s\S]*\[社论\/评论\][\s\S]*37470774/)
+  assert.match(text, /参考文献[\s\S]*\[社论\/评论\][\s\S]*55530011/)
+  assert.match(text, /相关阅读[\s\S]*\[社论\/评论\][\s\S]*38896587/)
+  assert.match(text, /相关阅读[\s\S]*\[社论\/评论\][\s\S]*55530013/)
+  assert.doesNotMatch(text, /\[原始研究\]/)
+
+  const english = auditConsultAnswer({
+    lang: 'en',
+    question: 'What does compound W discuss?',
+    body: 'A note discusses compound W [source 1].',
+    candidates: [
+      paper({ pmid: '55530021', title: 'Compound W: a note', publicationTypes: ['Letter', 'Journal Article'] }),
+      paper({ pmid: '55530022', title: 'Compound W commentary', publicationTypes: ['Editorial'] }),
+    ],
+  })
+  assert.equal(english.references.find((item) => item.pmid === '55530021').evidenceType, 'Editorial or comment')
+  assert.notEqual(english.references.find((item) => item.pmid === '55530021').evidenceType, 'Primary study')
+  assert.equal(english.relatedReading.find((item) => item.pmid === '55530022').evidenceType, 'Editorial or comment')
+})
+
+test('PubMed editorial, comment, and letter types stay out of the original-research label', async () => {
+  const fetchImpl = async () => ({
+    ok: true,
+    async json() {
+      return {
+        result: {
+          uids: ['37470774', '38896587', '55530031'],
+          37470774: {
+            uid: '37470774',
+            title: 'editorial',
+            pubtype: ['Editorial', "Research Support, Non-U.S. Gov't", 'Comment'],
+          },
+          38896587: { uid: '38896587', title: 'editorial', pubtype: ['Editorial'] },
+          55530031: { uid: '55530031', title: 'letter', pubtype: ['Letter', 'Journal Article'] },
+        },
+      }
+    },
+  })
+  const audited = await auditConsultAnswerResolved({
+    question: '化合物 W 的讨论有哪些？',
+    body: '化合物 W 被拿来讨论预测，但这不等于临床获益 [来源1]。',
+    candidates: [
+      paper({ pmid: '37470774', title: '化合物 W：预测的下一步？', evidenceTypeKey: 'primary' }),
+      paper({ pmid: '38896587', title: '化合物 W 与心血管', evidenceTypeKey: 'primary' }),
+      paper({ pmid: '55530031', title: '关于化合物 W 的来信', evidenceTypeKey: 'primary' }),
+    ],
+  }, fetchImpl)
+  assert.equal(audited.references.find((item) => item.pmid === '37470774').evidenceType, '社论/评论')
+  assert.notEqual(audited.references.find((item) => item.pmid === '37470774').evidenceType, '原始研究')
+  for (const pmid of ['38896587', '55530031']) {
+    const item = audited.relatedReading.find((row) => row.pmid === pmid)
+    assert.ok(item, pmid)
+    assert.equal(item.evidenceType, '社论/评论')
+    assert.notEqual(item.evidenceType, '原始研究')
+  }
+  const text = formatAuditedConsultText(audited)
+  assert.match(text, /参考文献[\s\S]*\[社论\/评论\][\s\S]*37470774/)
+  assert.match(text, /相关阅读[\s\S]*\[社论\/评论\][\s\S]*38896587/)
+  assert.match(text, /相关阅读[\s\S]*\[社论\/评论\][\s\S]*55530031/)
+  assert.doesNotMatch(text, /\[原始研究\]/)
+})
+
+test('an updated meta-analysis is not bound to an earlier review or a single trial', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const body = [
+    '较早的 2014 年 Cochrane 综述曾提示补充维生素 D 可能延长寿命 [来源2]。',
+    '但到 2019 年前后新增了 17 项随机对照试验 [来源1]，尤其是 VITAL 这类大研究后 [来源1]，更新的荟萃分析里死亡风险的降低就不再显著了 [来源2]。',
+    '| 全因死亡 | 更新的荟萃分析发现，死亡风险下降不再有统计学意义 | [来源2]',
+  ].join('\n')
+  const audited = auditConsultAnswer({ question: Q4, body, candidates: [vital, cochrane] })
+  assert.match(audited.body, /2014/)
+  assert.match(audited.body, /综述曾提示|延长寿命/)
+  assert.match(audited.body, /VITAL/)
+  assert.doesNotMatch(audited.body, /17\s*项/)
+  assert.doesNotMatch(audited.body, /不再显著|不再有统计学意义|死亡风险的降低|死亡风险下降/)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  const earlyCite = Number(audited.body.slice(audited.body.indexOf('2014')).match(/\[来源(\d+)\]/)[1])
+  assert.equal(audited.references[earlyCite - 1].pmid, '24414552')
+  assert.equal(audited.references[earlyCite - 1].evidenceType, '系统综述')
+  const vitalCite = Number(audited.body.slice(audited.body.search(/VITAL/i)).match(/\[来源(\d+)\]/)[1])
+  assert.equal(audited.references[vitalCite - 1].pmid, '30415629')
+  assert.equal(audited.references[vitalCite - 1].evidenceType, '原始研究')
+
+  const onlyTrial = auditConsultAnswer({
+    question: Q4,
+    body: '更新的荟萃分析发现死亡风险下降不再有统计学意义 [来源1]。',
+    candidates: [vital],
+  })
+  assert.doesNotMatch(onlyTrial.body, /不再有统计学意义|死亡风险下降/)
+  assert.match(onlyTrial.body, /没有可核对的对应文献/)
+  assert.equal(onlyTrial.references.some((item) => item.pmid === '30415629'), false)
+  assert.doesNotMatch(onlyTrial.body, /\[来源\d+\]/)
+
+  const splitFinding = auditConsultAnswer({
+    question: Q4,
+    body: '更新的荟萃分析发现，死亡风险下降不再有统计学意义 [来源1]。',
+    candidates: [vital],
+  })
+  assert.doesNotMatch(splitFinding.body, /不再有统计学意义|死亡风险下降/)
+  assert.match(splitFinding.body, /没有可核对的对应文献/)
+  assert.equal(splitFinding.references.some((item) => item.pmid === '30415629'), false)
+  assert.doesNotMatch(splitFinding.body, /\[来源\d+\]/)
+
+  const parked = auditConsultAnswer({
+    question: Q4,
+    body: '更新的荟萃分析发现，死亡风险下降不再有统计学意义 [来源1]。',
+    candidates: [vital, cochrane],
+  })
+  assert.doesNotMatch(parked.body, /不再有统计学意义|死亡风险下降/)
+  assert.match(parked.body, /没有可核对的对应文献/)
+  assert.equal(parked.references.some((item) => item.pmid === '24414552' || item.pmid === '30415629'), false)
+  assert.ok(parked.relatedReading.some((item) => item.pmid === '24414552'))
+
+  const laterMeta = paper({
+    pmid: '55530101',
+    title: 'Vitamin D supplementation and mortality: updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const rebound = auditConsultAnswer({
+    question: Q4,
+    body: 'VITAL 试验未见主要事件下降 [来源1]。更新的荟萃分析里死亡风险的降低就不再显著了 [来源2]。',
+    candidates: [vital, cochrane, laterMeta],
+  })
+  assert.match(rebound.body, /不再显著/)
+  const sentence = rebound.body.split('。').find((part) => /不再显著/.test(part))
+  const reboundCite = Number(sentence.match(/\[来源(\d+)\]/)[1])
+  assert.equal(rebound.references[reboundCite - 1].pmid, '55530101')
+  assert.equal(rebound.references[reboundCite - 1].evidenceType, '系统综述')
+  assert.notEqual(rebound.references[reboundCite - 1].pmid, '24414552')
+  assert.notEqual(rebound.references[reboundCite - 1].pmid, '30415629')
+  assert.equal(rebound.references.some((item) => item.pmid === '30415629'), true)
+  assert.equal(rebound.references.some((item) => item.pmid === '24414552'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
