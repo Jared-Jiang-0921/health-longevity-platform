@@ -1,5 +1,5 @@
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import NotFoundPage from './NotFoundPage'
 
 export default function SiteAdminOnly({ children }) {
   const { user, loading, getToken } = useAuth()
@@ -13,7 +13,7 @@ export default function SiteAdminOnly({ children }) {
     )
   }
 
-  if (!user?.site_admin) return <NotFoundPage />
+  if (!user?.site_admin) return <Navigate to="/" replace />
 
   return children
 }

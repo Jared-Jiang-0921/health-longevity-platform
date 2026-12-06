@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import NotFoundPage from '../components/NotFoundPage'
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import {
@@ -284,7 +284,7 @@ export default function AdminConsultKnowledge() {
     }
   }
 
-  if (!user?.site_admin) return <NotFoundPage />
+  if (!user?.site_admin) return <Navigate to="/" replace />
 
   if (!approvalIsRecordOnly()) {
     return (
