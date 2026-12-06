@@ -66,6 +66,27 @@
   word-break: break-all;
 }
 
+.admin-feedback-note {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.admin-feedback-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.5rem;
+  margin: 0 0 1rem;
+  font-size: 0.88rem;
+}
+
+.admin-feedback-counts span {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  padding: 0.15rem 0.65rem;
+}
+
 .admin-users-pager {
   display: flex;
   gap: 0.5rem;

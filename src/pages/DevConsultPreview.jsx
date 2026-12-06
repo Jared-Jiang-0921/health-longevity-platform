@@ -50,7 +50,22 @@ function seedMessages() {
   return rows
 }
 
-function Panel({ title, initialEntry, initialSession }) {
+function noticeSeed() {
+  return [
+    { id: 'nq', role: 'user', content: '每天步行有什么一般性好处？', sources: [] },
+    { id: 'na', role: 'assistant', content: '规律步行通常被当作一种日常活动方式。', sources: [] },
+    { id: 'eq', role: 'user', content: '睡眠和白天精神有什么一般关系？', sources: [] },
+    {
+      id: 'ea',
+      role: 'assistant',
+      content: '睡眠和白天的精神状态常常一起被讨论。',
+      sources: [],
+      ragError: 'retrieval failed',
+    },
+  ]
+}
+
+function Panel({ title, initialEntry, initialSession, messages }) {
   const [entry, setEntry] = useState(initialEntry)
   const [sessionOpen, setSessionOpen] = useState(initialSession)
   return (
@@ -62,7 +77,7 @@ function Panel({ title, initialEntry, initialSession }) {
         lang="zh"
         entry={entry}
         copy={copyFor(entry, sessionOpen)}
-        seedMessages={initialSession ? seedMessages() : []}
+        seedMessages={messages || (initialSession ? seedMessages() : [])}
         initialDraft="模拟问题：每周步行多久比较合适？"
         onSelectEntry={(next) => {
           setEntry(next)
@@ -78,10 +93,15 @@ export default function DevConsultPreview() {
   return (
     <div className="page-content dev-consult-preview">
       <p className="dev-consult-banner" role="note">
-        本地模拟界面，不是线上后端，也不会发送提问。没有登录，没有调用模型。上面演示打开一条普通历史后开关消失但记录类型不变；下面演示专业入口的三个文献开关，默认关闭。
+        本地模拟界面，不是线上后端，也不会发送提问。没有登录，没有调用模型。上面演示打开一条普通历史后开关消失但记录类型不变；中间演示专业入口的三个文献开关，默认关闭。最下面一条专业历史用来看参考文献为空，以及检索失败时的提示。
       </p>
       <Panel title="已打开的普通咨询历史" initialEntry="general" initialSession />
       <Panel title="专业健康长寿入口" initialEntry="professional" initialSession={false} />
+      <Panel
+        title="专业回答：空参考文献与检索失败提示"
+        initialEntry="professional"
+        messages={noticeSeed()}
+      />
     </div>
   )
 }

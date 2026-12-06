@@ -9,6 +9,7 @@
  * - 点名试验、具体人数或终点数字、方法学或试验结果，不能只靠教科书、讲义或科普书；
  *   留下该主张时，「参考文献」里要有对得上的原始论文或官方报告，否则改写掉主张。
  * - 正文仍在讲研究、试验或文献发现，而又没有任何参考文献时，写明「本节未附参考文献」。
+ *   这条仍由审计改写正文。页面和连接器另外共用同一套提示，不另写一套取舍规则。
  * - 来源类型按文献本身标注，同一条规则用于「参考文献」和「相关阅读」。
  *   题名、Cochrane 记录、出版类型或其他等价元数据写明综述或荟萃时标为系统综述；
  *   期刊原始研究标为原始研究。动物实验没有这些综述标记时仍标为原始研究。
@@ -59,6 +60,8 @@ const COPY = {
     literature: '有句子提到研究或文献里的发现，但没有可核对的出处，此处不转述这些发现。',
     synthesis: '有句子提到后来的综述或荟萃分析中的发现，但没有可核对的对应文献，此处不转述这些发现。',
     emptyNotice: '本节未附参考文献。',
+    retrievalErrorNotice: '文献检索没有完成。本节未附参考文献。',
+    retrievalErrorOnly: '文献检索没有完成。',
     refsHeading: '参考文献',
     relatedHeading: '相关阅读（这些条目未被正文引用，未必支撑其中的具体主张）',
   },
@@ -79,6 +82,8 @@ const COPY = {
     literature: 'A sentence reported a literature finding, but no citable source was retrieved, so that finding is not restated.',
     synthesis: 'A sentence reported a finding from a later review or meta-analysis, but no citable matching source was retrieved, so that finding is not restated.',
     emptyNotice: 'This section has no reference list.',
+    retrievalErrorNotice: 'Literature retrieval did not finish. This section has no reference list.',
+    retrievalErrorOnly: 'Literature retrieval did not finish.',
     refsHeading: 'References',
     relatedHeading: 'Further reading (not cited in the answer, and not evidence for a specific sentence)',
   },
@@ -1091,17 +1096,59 @@ function formatItem(item) {
   return bits.join(' ')
 }
 
-export function formatAuditedConsultText(audited, lang = 'zh') {
+/**
+ * 网站和连接器共用的展示提示。只根据审计后的参考文献条数、正文里是否已经写了空列表说明，
+ * 以及检索错误是否非空来选句子。不改写正文，也不把检索错误原文带进提示。
+ */
+export function professionalConsultNotices({
+  references,
+  retrievalError = '',
+  lang = 'zh',
+  body = '',
+} = {}) {
   const copy = copyFor(lang)
-  const lines = [String(audited?.body || '').trim(), '']
-  if (audited?.references?.length) {
-    lines.push(`${copy.refsHeading}:`)
-    for (const item of audited.references) lines.push(formatItem(item))
-    lines.push('')
+  const count = Array.isArray(references) ? references.length : 0
+  const failed = String(retrievalError ?? '').trim().length > 0
+  const core = String(copy.emptyNotice || '').replace(/[。.]/g, '')
+  const already = Boolean(core) && String(body || '').includes(core)
+  const wantEmpty = count <= 0 && !already
+  if (failed && wantEmpty) return { sourcesEmpty: '', sourcesError: copy.retrievalErrorNotice }
+  if (failed) return { sourcesEmpty: '', sourcesError: copy.retrievalErrorOnly }
+  if (wantEmpty) return { sourcesEmpty: copy.emptyNotice, sourcesError: '' }
+  return { sourcesEmpty: '', sourcesError: '' }
+}
+
+export function consultNoticeCopy(lang = 'zh') {
+  const copy = copyFor(lang)
+  return {
+    sourcesEmpty: copy.emptyNotice,
+    sourcesError: copy.retrievalErrorNotice,
   }
-  if (audited?.relatedReading?.length) {
+}
+
+export function formatAuditedConsultText(audited, lang = 'zh', options = {}) {
+  const copy = copyFor(lang)
+  const body = String(audited?.body || '').trim()
+  const references = Array.isArray(audited?.references) ? audited.references : []
+  const related = Array.isArray(audited?.relatedReading) ? audited.relatedReading : []
+  const notices = professionalConsultNotices({
+    references,
+    retrievalError: options?.retrievalError || '',
+    lang,
+    body,
+  })
+  const lines = [body, '']
+  if (notices.sourcesError) lines.push(notices.sourcesError, '')
+  if (references.length) {
+    lines.push(`${copy.refsHeading}:`)
+    for (const item of references) lines.push(formatItem(item))
+    lines.push('')
+  } else if (notices.sourcesEmpty) {
+    lines.push(notices.sourcesEmpty, '')
+  }
+  if (related.length) {
     lines.push(`${copy.relatedHeading}:`)
-    for (const item of audited.relatedReading) lines.push(formatItem(item))
+    for (const item of related) lines.push(formatItem(item))
     lines.push('')
   }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()

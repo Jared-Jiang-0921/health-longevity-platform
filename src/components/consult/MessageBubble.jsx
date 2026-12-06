@@ -10,6 +10,7 @@ export default function MessageBubble({
   sources,
   sourcesLabel,
   sourcesEmpty,
+  sourcesError,
   relatedReading,
   relatedLabel,
   relatedNote,
@@ -101,6 +102,9 @@ export default function MessageBubble({
             onCite={(n, src) => setOpenCite({ n, src })}
           />
         )}
+        {!isUser && body && sourcesError ? (
+          <p className="msg-sources-empty" role="status">{sourcesError}</p>
+        ) : null}
         {!isUser && list.length > 0 ? (
           <div className="msg-sources" aria-label={sourcesLabel || 'sources'}>
             <span className="msg-sources-label">{sourcesLabel || '参考资料'}</span>
@@ -135,7 +139,7 @@ export default function MessageBubble({
           </div>
         ) : null}
         {!isUser && list.length === 0 && body && sourcesEmpty ? (
-          <p className="msg-sources-empty">{sourcesEmpty}</p>
+          <p className="msg-sources-empty" role="status">{sourcesEmpty}</p>
         ) : null}
         {!isUser && Array.isArray(followups) && followups.length && onFollowup ? (
           <div className="msg-followups" aria-label={followupsLabel || 'follow-ups'}>
