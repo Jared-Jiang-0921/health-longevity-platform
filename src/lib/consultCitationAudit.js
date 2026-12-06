@@ -21,8 +21,12 @@
  *   下限算不出来时，不能把后来或更新后的荟萃改绑到任意一篇综述。对不上就改写，不转述该发现。
  *   「荟萃分析后不再有统计学意义」这种没有「发现/显示」的说法，包括表格单元格，同样算这类发现。
  *   后来或更新分析写在表格的一列、对应发现写在另一列时，整行仍是一条主张。
- *   竖线不能把名词和结果拆开后绑到更早的综述。对不上后来的来源就改写整行，不转述该发现。
+ *   小节标题上的 [来源N] 也算这行的引用。竖线不能把名词和结果拆开。
+ *   「更新后的荟萃分析」「更新后的汇总分析」，以及「加入大型试验后结论被削弱」，同样算后来的发现。
+ *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
+ *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
+ *   题干问成年人时，只研究儿童或青少年的文献不算同题，不能进参考文献，也不能支撑后来的荟萃。
  */
 
 import { lookupPmidRecords } from './consultCitationVerify.js'
@@ -409,7 +413,20 @@ function distinctiveTokens(text) {
   )))]
 }
 
+function populationMismatch(record, question) {
+  const q = String(question || '')
+  const title = `${record?.title || ''} ${record?.journal || ''}`
+  const qAdult = /成年人|成人|\badults?\b/i.test(q)
+  const qChild = /儿童|青少年|小儿|婴幼儿|儿科|children|\bchild\b|adolescents?|pediatric|paediatric/i.test(q)
+  if (!qAdult || qChild) return false
+  const tChild = /儿童|青少年|小儿|婴幼儿|儿科|children|\bchild\b|adolescents?|pediatric|paediatric/i.test(title)
+  if (!tChild) return false
+  const tAdult = /成年人|成人|\badults?\b|postmenopausal|elderly|older\s+(?:men|women|adults)/i.test(title)
+  return !tAdult
+}
+
 function relevance(record, question) {
+  if (populationMismatch(record, question)) return 'no'
   const blob = `${record.title || ''} ${record.journal || ''}`
   const keys = questionEntityKeys(question)
   if (keys.length) return keys.some((key) => entityHit(blob, key)) ? 'yes' : 'no'
@@ -704,7 +721,7 @@ function isUnsourcedFinding(line) {
 const SYNTHESIS_NOUN = '系统综述|系统评价|荟萃分析|元分析|meta-?\\s*分析|汇总分析|合并分析|更新分析|伞状综述|范围综述|叙述性综述|文献综述|综述|meta-?analyses|meta-?analysis|systematic\\s+reviews?|scoping\\s+reviews?|narrative\\s+reviews?|umbrella\\s+reviews?|literature\\s+reviews?|pooled\\s+analysis'
 const SYNTHESIS_VERB = '指出|显示|表明|提示|发现|报告|认为|得出|showed|shown|found|reported|suggested|concluded'
 const SYNTHESIS_RESULT = `${SYNTHESIS_VERB}|不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant`
-const LATER_SYNTHESIS = '后来的|随后的|后续的|更新的|更新荟萃|更新分析|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
+const LATER_SYNTHESIS = '后来的|随后的|后续的|更新后的|更新的|更新荟萃|更新分析|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
 
 function isAddedTrialsClaim(line) {
   const bare = stripCites(line)
@@ -719,7 +736,14 @@ function isAfterNewTrialsClaim(line) {
   if (/(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,8}(?:这些|若干|多项|一批|新的|新)[^。\n|，,；;]{0,6}试验/.test(bare)) {
     return true
   }
+  if (/(?:后续|随后|其后|后来).{0,8}(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,30}试验/.test(bare)) return true
+  if (/(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,30}(?:大型试验|大型随机)/.test(bare)) return true
   return /(?:after|following)\s+(?:these|those|the)\s+(?:new\s+)?(?:trials?|studies|rcts?)/i.test(bare)
+}
+
+function isWeakenedConclusion(line) {
+  const bare = stripCites(line)
+  return /结论[^。\n|，,；;]{0,12}削弱|被明显削弱|明显削弱/.test(bare)
 }
 
 function isUpdatedMetaResultClaim(line) {
@@ -741,7 +765,7 @@ function cellHasUpdatedMetaLanguage(cell) {
   const bare = stripCites(cell)
   if (!bare) return false
   if (isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return true
-  if (/更新分析|更新后的分析/i.test(bare)) return true
+  if (/更新后的\s*(?:荟萃分析|汇总分析|系统评价|系统综述|荟萃|汇总)|更新分析|更新后的分析/.test(bare)) return true
   if (isUpdatedMetaResultClaim(bare)) return true
   if (new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n]{0,32}(?:${SYNTHESIS_NOUN})`, 'i').test(bare)) return true
   return new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n]{0,24}(?:${LATER_SYNTHESIS})`, 'i').test(bare)
@@ -753,6 +777,7 @@ function cellHasSynthesisFinding(cell) {
   if (/不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant/i.test(bare)) {
     return true
   }
+  if (isWeakenedConclusion(bare)) return true
   if (isLimitLine(bare) && !/下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|mortality|signal|reduc/i.test(bare)) {
     return false
   }
@@ -794,6 +819,7 @@ function isSynthesisClaim(line) {
     return false
   }
   if (isSplitLaterSynthesisRow(line) || isUpdatedMetaResultClaim(bare)) return true
+  if (isAfterNewTrialsClaim(bare) && isWeakenedConclusion(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
   return nounThenResult.test(bare) || laterThenResult.test(bare) || isAddedTrialsClaim(bare)
@@ -871,7 +897,14 @@ function claimWantsSystematic(line) {
 }
 
 function claimWantsUpdatedAnalysis(line) {
-  return /更新分析|更新荟萃|updated\s+analysis|updated\s+meta/i.test(stripCites(line)) || isAfterNewTrialsClaim(line)
+  const bare = stripCites(line)
+  return /更新分析|更新荟萃|更新后的(?:荟萃|汇总|系统)?分析|updated\s+analysis|updated\s+meta/i.test(bare)
+    || isAfterNewTrialsClaim(bare)
+}
+
+function recordIsCochrane(record) {
+  if (record?.kind === 'cochrane') return true
+  return /cochrane/i.test(`${record?.title || ''} ${record?.journal || ''} ${record?.publicationTypes || ''}`)
 }
 
 function recordIsSystematic(record) {
@@ -885,6 +918,10 @@ function findSynthesisSource(line, ctx) {
   let list = ctx.pool.filter((record) => synthesisEligible(record, line, ctx.question, citedKeys.has(record.key)))
   if (claimWantsMeta(line)) list = list.filter(recordIsMeta)
   else if (claimWantsSystematic(line) || claimWantsUpdatedAnalysis(line)) list = list.filter(recordIsSystematic)
+  if (/cochrane/i.test(stripCites(line)) && !isLaterSynthesisClaim(line)) {
+    list = list.filter(recordIsCochrane)
+    if (!list.length) return null
+  }
   const names = namedStudies(line)
   if (names.length) {
     const named = list.filter((record) => names.some((name) => titleHasName(record, name)))
@@ -924,8 +961,9 @@ function stripCites(line) {
 function isSynthesisResultTail(part) {
   const bare = stripCites(part)
   if (!bare || isSynthesisClaim(part)) return false
-  if (isLimitLine(bare) && !/下降|降低|升高|增加|减少|改善|不再|显著|统计学意义/.test(bare)) return false
-  return /下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|mortality|signal|reduc/i.test(bare)
+  if (isWeakenedConclusion(bare)) return true
+  if (isLimitLine(bare) && !/下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|削弱/.test(bare)) return false
+  return /下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|削弱|mortality|signal|reduc/i.test(bare)
 }
 
 function rewriteMixedClauses(line, ctx) {
@@ -939,6 +977,10 @@ function rewriteMixedClauses(line, ctx) {
   for (const item of items) {
     const prev = units[units.length - 1]
     if (prev && prev.later && item.text.trim() && isSynthesisResultTail(item.text)) {
+      prev.items.push(item)
+      continue
+    }
+    if (prev && (prev.later || prev.synthesis) && /^(?:但|不过|然而)?(?:效果|效应|幅度)(?:很|较)?小/.test(stripCites(item.text))) {
       prev.items.push(item)
       continue
     }
@@ -956,7 +998,10 @@ function rewriteMixedClauses(line, ctx) {
   const meaningful = units.filter((unit) => unit.items.some((item) => item.text.trim()))
   const hasSynthesis = meaningful.some((unit) => unit.synthesis || unit.later)
   const hasOther = meaningful.some((unit) => !unit.synthesis && !unit.later)
-  if (meaningful.length < 2 || !hasSynthesis || !hasOther) return null
+  const hasEarlyReview = meaningful.some((unit) => unit.synthesis && !unit.later)
+  const hasLater = meaningful.some((unit) => unit.later)
+  if (meaningful.length < 2 || !hasSynthesis) return null
+  if (!hasOther && !(hasEarlyReview && hasLater)) return null
   let out = ''
   for (let i = 0; i < units.length; i += 1) {
     const unit = units[i]
@@ -1027,6 +1072,32 @@ function rewriteSentence(sentence, ctx, nested = false) {
     return bare
   }
   return bind(line, kept, secondary, ctx.copy)
+}
+
+function citeMarks(line) {
+  return (String(line || '').match(/\[(?:来源|source|源|P)\s*\d+\]/gi) || []).join('')
+}
+
+function isSectionLabel(line) {
+  const raw = String(line || '').trim()
+  if (!raw || /^\s*\|/.test(raw)) return false
+  if (/^#{1,6}\s+\S/.test(raw)) return citeMarks(raw).length > 0
+  const bare = stripCites(raw).replace(/\*\*/g, '').trim()
+  if (!bare || /[。！？!?]/.test(bare) || bare.length > 48) return false
+  if (/^[-*]\s+/.test(bare)) return false
+  return citeMarks(raw).length > 0 && /结论|证据|试验|结果|限度/.test(bare)
+}
+
+function rewriteBody(body, ctx) {
+  let sectionCites = ''
+  return String(body || '').split('\n').map((line) => {
+    if (/^\s*#{1,6}\s+\S/.test(line) && !citeMarks(line)) sectionCites = ''
+    if (isSectionLabel(line)) sectionCites = citeMarks(line)
+    if (/^\s*\|/.test(line) && !citeMarks(line) && sectionCites && isSplitLaterSynthesisRow(line)) {
+      return rewriteLine(`${line} ${sectionCites}`, ctx)
+    }
+    return rewriteLine(line, ctx)
+  }).join('\n')
 }
 
 function rewriteLine(line, ctx) {
@@ -1178,7 +1249,7 @@ export function auditConsultAnswer({
     pool[pool.length - 1].fromCatalog = true
   }
   const ctx = { pool, byIndex, copy, question, body: stripped, checkedPrimaries }
-  const rewritten = stripped.split('\n').map((line) => rewriteLine(line, ctx)).join('\n')
+  const rewritten = rewriteBody(stripped, ctx)
   const withClocks = redactClockCatalog(rewritten, pool, copy)
   const referenceRecords = collectReferences(withClocks, pool)
   let bodyOut = stripDanglingCites(renumber(withClocks, referenceRecords), referenceRecords.length)
