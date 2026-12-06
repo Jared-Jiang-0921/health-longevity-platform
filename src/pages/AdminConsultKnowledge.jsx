@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import NotFoundPage from '../components/NotFoundPage'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import {
@@ -283,7 +284,7 @@ export default function AdminConsultKnowledge() {
     }
   }
 
-  if (!user?.site_admin) return null
+  if (!user?.site_admin) return <NotFoundPage />
 
   if (!approvalIsRecordOnly()) {
     return (

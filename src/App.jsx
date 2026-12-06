@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { Link, Routes, Route } from 'react-router-dom'
+import { Routes, Route } from 'react-router-dom'
 import Layout from './components/Layout'
+import NotFoundPage from './components/NotFoundPage'
 import ProtectedModule from './components/ProtectedModule'
 import SiteAdminOnly from './components/SiteAdminOnly'
 import ModuleAssetsPanel from './components/ModuleAssetsPanel'
@@ -56,16 +57,6 @@ const OrgInviteAccept = lazy(() => import('./pages/OrgInviteAccept'))
 const DevConsultPreview = import.meta.env.DEV
   ? lazy(() => import('./pages/DevConsultPreview.jsx'))
   : null
-
-function NotFoundPage() {
-  return (
-    <div className="page-content">
-      <h1>未找到该页面</h1>
-      <p>Page not found.</p>
-      <p><Link to="/">返回首页</Link></p>
-    </div>
-  )
-}
 
 function WithModuleAssets({ moduleKey, children }) {
   return (
