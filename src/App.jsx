@@ -39,6 +39,7 @@ const AdminQuestionnaires = lazy(() => import('./pages/AdminQuestionnaires'))
 const AdminConsultReviews = lazy(() => import('./pages/AdminConsultReviews'))
 const AdminConsultQuota = lazy(() => import('./pages/AdminConsultQuota'))
 const AdminConsultFeedback = lazy(() => import('./pages/AdminConsultFeedback'))
+const AdminConsultKnowledge = lazy(() => import('./pages/AdminConsultKnowledge'))
 const Tax = lazy(() => import('./pages/Tax'))
 const LegalTerms = lazy(() => import('./pages/LegalTerms'))
 const LegalPrivacy = lazy(() => import('./pages/LegalPrivacy'))
@@ -122,6 +123,7 @@ export default function App() {
           <Route path="/ops/consult-reviews" element={<SiteAdminOnly><AdminConsultReviews /></SiteAdminOnly>} />
           <Route path="/ops/consult-quota" element={<SiteAdminOnly><AdminConsultQuota /></SiteAdminOnly>} />
           <Route path="/ops/consult-feedback" element={<SiteAdminOnly><AdminConsultFeedback /></SiteAdminOnly>} />
+          <Route path="/ops/consult-knowledge" element={<SiteAdminOnly><AdminConsultKnowledge /></SiteAdminOnly>} />
           <Route path="/account" element={<WithModuleAssets moduleKey="account"><Account /></WithModuleAssets>} />
           <Route path="/org" element={<SiteAdminOnly><OrgConsole /></SiteAdminOnly>} />
           <Route path="/org/invite/accept" element={<ProtectedModule><OrgInviteAccept /></ProtectedModule>} />

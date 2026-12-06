@@ -2,6 +2,12 @@
  * AI 咨询 SSE 客户端。默认请求同域 /api/ai/*（由 Nginx / Vite 反代到咨询后端）。
  */
 import { buildConsultChatPayload } from '../../lib/consultLinkText.js'
+import {
+  buildKnowledgeCandidateBody,
+  buildKnowledgeReviewBody,
+  knowledgeCandidateListQuery,
+  presentKnowledgeCandidateList,
+} from './consultKnowledgeCandidates.js'
 
 const AI_BASE = String(import.meta.env.VITE_AI_API_BASE || '').replace(/\/$/, '')
 
@@ -151,6 +157,56 @@ export async function fetchConsultFeedbackAdmin(headers, { limit = 30, offset = 
     },
   })
   return parseJsonRes(res)
+}
+
+export async function fetchConsultKnowledgeCandidates(headers, query = {}) {
+  const qs = knowledgeCandidateListQuery(query)
+  const res = await fetch(aiUrl(`/api/ai/admin/knowledge-candidates?${qs}`), {
+    headers: {
+      Accept: 'application/json',
+      'Cache-Control': 'no-cache',
+      ...headers,
+    },
+  })
+  const data = await parseJsonRes(res)
+  return presentKnowledgeCandidateList(data)
+}
+
+export async function createConsultKnowledgeCandidate(headers, input) {
+  const res = await fetch(aiUrl('/api/ai/admin/knowledge-candidates'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify(buildKnowledgeCandidateBody(input)),
+  })
+  return parseJsonRes(res)
+}
+
+async function postKnowledgeCandidateReview(headers, id, action, note) {
+  if (action !== 'approve' && action !== 'reject') {
+    throw new Error('未知的审核操作')
+  }
+  const res = await fetch(aiUrl(`/api/ai/admin/knowledge-candidates/${encodeURIComponent(id)}/${action}`), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify(buildKnowledgeReviewBody(note)),
+  })
+  return parseJsonRes(res)
+}
+
+export function approveConsultKnowledgeCandidate(headers, id, note) {
+  return postKnowledgeCandidateReview(headers, id, 'approve', note)
+}
+
+export function rejectConsultKnowledgeCandidate(headers, id, note) {
+  return postKnowledgeCandidateReview(headers, id, 'reject', note)
 }
 
 export async function updateConsultReview(headers, id, body) {
