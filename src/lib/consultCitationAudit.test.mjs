@@ -930,6 +930,94 @@ test('an updated meta-analysis is not bound to an earlier review or a single tri
   assert.equal(rebound.references.some((item) => item.pmid === '24414552'), false)
 })
 
+test('an updated meta-analysis after new trials is not left on the 2014 Cochrane review', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const vitalUndated = paper({ ...vital, pubdate: '' })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const prodSentence = '加入这些新试验后的更新荟萃分析发现，**死亡率风险的降低不再具有统计学意义**；不过补充维生素 D3 似乎仍可能降低癌症死亡风险 [来源2]，但效应量很小。'
+  const prodTable = '| 全因死亡 | 更新荟萃分析后不再有统计学意义 | 不支持 |'
+  const finding = /不再具有统计学意义|不再有统计学意义|死亡率风险的降低|似乎仍可能降低癌症死亡风险/
+
+  const shaped = auditConsultAnswer({
+    question: Q4,
+    body: [
+      '但后续新增的大样本随机对照试验改变了结论，尤其是 VITAL 研究纳入了 25000 多名男性和女性，结果是：维生素 D 和鱼油都不能预防主要心血管事件、癌症，也不能预防过早死亡 [来源1]。',
+      prodSentence,
+      prodTable,
+    ].join('\n'),
+    candidates: [vital, cochrane],
+  })
+  assert.doesNotMatch(shaped.body, finding)
+  assert.match(shaped.body, /没有可核对的对应文献/)
+  assert.match(shaped.body, /VITAL/)
+  assert.equal(shaped.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(shaped.references.some((item) => item.pmid === '30415629'), true)
+
+  const bare = auditConsultAnswer({
+    question: Q4,
+    body: `${prodSentence}\n${prodTable}`,
+    candidates: [vital, cochrane],
+  })
+  assert.doesNotMatch(bare.body, finding)
+  assert.match(bare.body, /没有可核对的对应文献/)
+  assert.equal(bare.references.some((item) => item.pmid === '24414552'), false)
+  assert.doesNotMatch(bare.body, /\[来源\d+\]/)
+
+  const citedReviewOnly = auditConsultAnswer({
+    question: Q4,
+    body: [
+      'VITAL 研究纳入了 25000 多名男性和女性 [来源2]。',
+      prodSentence,
+      prodTable,
+    ].join('\n'),
+    candidates: [vitalUndated, cochrane],
+  })
+  assert.doesNotMatch(citedReviewOnly.body, finding)
+  assert.match(citedReviewOnly.body, /没有可核对的对应文献/)
+  assert.match(citedReviewOnly.body, /VITAL/)
+  assert.equal(citedReviewOnly.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(citedReviewOnly.references.some((item) => item.pmid === '30415629'), true)
+
+  const splitLead = auditConsultAnswer({
+    question: Q4,
+    body: '加入这些新试验后，荟萃分析发现，死亡率风险的降低不再具有统计学意义 [来源2]。',
+    candidates: [vital, cochrane],
+  })
+  assert.doesNotMatch(splitLead.body, finding)
+  assert.match(splitLead.body, /没有可核对的对应文献/)
+  assert.equal(splitLead.references.some((item) => item.pmid === '24414552'), false)
+
+  const laterMeta = paper({
+    pmid: '55530102',
+    title: 'Vitamin D supplementation and mortality: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body: 'VITAL 研究纳入了 25000 多名男性和女性 [来源2]。加入这些新试验后的更新荟萃分析发现，死亡率风险的降低不再具有统计学意义 [来源2]。',
+    candidates: [vitalUndated, cochrane, laterMeta],
+  })
+  assert.match(kept.body, /不再具有统计学意义/)
+  const keptSentence = kept.body.split('。').find((part) => /不再具有统计学意义/.test(part))
+  const keptCite = Number(keptSentence.match(/\[来源(\d+)\]/)[1])
+  assert.equal(kept.references[keptCite - 1].pmid, '55530102')
+  assert.equal(kept.references[keptCite - 1].evidenceType, '系统综述')
+  assert.equal(kept.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '30415629'), true)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
