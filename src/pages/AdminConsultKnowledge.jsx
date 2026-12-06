@@ -1,5 +1,4 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import {
@@ -207,12 +206,12 @@ export default function AdminConsultKnowledge() {
   }, [headers, offset, status, t.loadFail])
 
   useEffect(() => {
-    if (!authLoading && user?.site_admin) load()
+    if (!authLoading && user) load()
   }, [authLoading, load, user])
 
   async function onCreate(event) {
     event.preventDefault()
-    if (creating || !user?.site_admin) return
+    if (creating) return
     setCreating(true)
     setError('')
     setNotice('')
@@ -235,7 +234,7 @@ export default function AdminConsultKnowledge() {
   }
 
   async function decide(id, action) {
-    if (!id || savingId || !user?.site_admin) return
+    if (!id || savingId) return
     setSavingId(id)
     setError('')
     setNotice('')
@@ -283,8 +282,6 @@ export default function AdminConsultKnowledge() {
       setError(t.copyFail)
     }
   }
-
-  if (!user?.site_admin) return <Navigate to="/" replace />
 
   if (!approvalIsRecordOnly()) {
     return (
