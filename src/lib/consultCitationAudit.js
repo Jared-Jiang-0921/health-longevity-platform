@@ -20,6 +20,8 @@
  *   候选没写出版年，或 [来源N] 没指到那条主键时，仍用这个下限。
  *   下限算不出来时，不能把后来或更新后的荟萃改绑到任意一篇综述。对不上就改写，不转述该发现。
  *   「荟萃分析后不再有统计学意义」这种没有「发现/显示」的说法，包括表格单元格，同样算这类发现。
+ *   后来或更新分析写在表格的一列、对应发现写在另一列时，整行仍是一条主张。
+ *   竖线不能把名词和结果拆开后绑到更早的综述。对不上后来的来源就改写整行，不转述该发现。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  */
 
@@ -699,10 +701,10 @@ function isUnsourcedFinding(line) {
   return true
 }
 
-const SYNTHESIS_NOUN = '系统综述|系统评价|荟萃分析|元分析|meta-?\\s*分析|汇总分析|合并分析|伞状综述|范围综述|叙述性综述|文献综述|综述|meta-?analyses|meta-?analysis|systematic\\s+reviews?|scoping\\s+reviews?|narrative\\s+reviews?|umbrella\\s+reviews?|literature\\s+reviews?|pooled\\s+analysis'
+const SYNTHESIS_NOUN = '系统综述|系统评价|荟萃分析|元分析|meta-?\\s*分析|汇总分析|合并分析|更新分析|伞状综述|范围综述|叙述性综述|文献综述|综述|meta-?analyses|meta-?analysis|systematic\\s+reviews?|scoping\\s+reviews?|narrative\\s+reviews?|umbrella\\s+reviews?|literature\\s+reviews?|pooled\\s+analysis'
 const SYNTHESIS_VERB = '指出|显示|表明|提示|发现|报告|认为|得出|showed|shown|found|reported|suggested|concluded'
 const SYNTHESIS_RESULT = `${SYNTHESIS_VERB}|不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant`
-const LATER_SYNTHESIS = '后来的|随后的|后续的|更新的|更新荟萃|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
+const LATER_SYNTHESIS = '后来的|随后的|后续的|更新的|更新荟萃|更新分析|后来的荟萃|后续荟萃|updated|later|subsequent|newer'
 
 function isAddedTrialsClaim(line) {
   const bare = stripCites(line)
@@ -720,9 +722,69 @@ function isAfterNewTrialsClaim(line) {
   return /(?:after|following)\s+(?:these|those|the)\s+(?:new\s+)?(?:trials?|studies|rcts?)/i.test(bare)
 }
 
+function isUpdatedMetaResultClaim(line) {
+  const bare = stripCites(line)
+  if (!bare) return false
+  if (/更新后[^。\n|，,；;]{0,40}(?:不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|死亡率|死亡风险)/.test(bare)) {
+    return true
+  }
+  return /updated\s+analysis[^.\n|]{0,60}(?:mortality|no longer|not statistically)/i.test(bare)
+}
+
+function tableCells(line) {
+  const trimmed = String(line || '').trim().replace(/｜/g, '|')
+  if (!trimmed.startsWith('|')) return null
+  return trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim())
+}
+
+function cellHasUpdatedMetaLanguage(cell) {
+  const bare = stripCites(cell)
+  if (!bare) return false
+  if (isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return true
+  if (/更新分析|更新后的分析/i.test(bare)) return true
+  if (isUpdatedMetaResultClaim(bare)) return true
+  if (new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n]{0,32}(?:${SYNTHESIS_NOUN})`, 'i').test(bare)) return true
+  return new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n]{0,24}(?:${LATER_SYNTHESIS})`, 'i').test(bare)
+}
+
+function cellHasSynthesisFinding(cell) {
+  const bare = stripCites(cell)
+  if (!bare || /不转述|未检索到|本节未附|没有可核对|不点名|不写出具体用量/.test(bare)) return false
+  if (/不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant/i.test(bare)) {
+    return true
+  }
+  if (isLimitLine(bare) && !/下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|mortality|signal|reduc/i.test(bare)) {
+    return false
+  }
+  return /下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|mortality|signal|reduc/i.test(bare)
+}
+
+/**
+ * 表格一行是一条主张。后来/更新分析可以写在一列，死亡率或统计学意义写在另一列。
+ * 句子级正则不跨竖线，所以这里按单元格配对，而不是在整行上做一次带竖线的间隙匹配。
+ */
+function isSplitLaterSynthesisRow(line) {
+  const cells = tableCells(line)
+  if (!cells || cells.length < 2) return false
+  const usable = []
+  for (let index = 0; index < cells.length; index += 1) {
+    const text = cells[index]
+    if (!text || /^:?-{3,}:?$/.test(text) || !stripCites(text).trim()) continue
+    usable.push({ text, index })
+  }
+  if (usable.length < 2) return false
+  const meta = usable.filter((cell) => cellHasUpdatedMetaLanguage(cell.text))
+  const finding = usable.filter((cell) => cellHasSynthesisFinding(cell.text))
+  if (!meta.length || !finding.length) return false
+  return finding.some((cell) => meta.some((other) => other.index !== cell.index))
+}
+
 function isLaterSynthesisClaim(line) {
   const bare = stripCites(line)
-  return new RegExp(LATER_SYNTHESIS, 'i').test(bare) || isAddedTrialsClaim(bare) || isAfterNewTrialsClaim(bare)
+  return new RegExp(LATER_SYNTHESIS, 'i').test(bare)
+    || isAddedTrialsClaim(bare)
+    || isAfterNewTrialsClaim(bare)
+    || isUpdatedMetaResultClaim(bare)
 }
 
 function isSynthesisClaim(line) {
@@ -731,6 +793,7 @@ function isSynthesisClaim(line) {
   if (new RegExp(`(?:没有|尚无|缺乏|不是|并非)[^。\\n]{0,8}(?:系统综述|系统评价|荟萃分析|元分析|综述)|no\\s+(?:systematic\\s+review|meta-?analysis)|not\\s+a\\s+(?:systematic\\s+review|meta-?analysis)`, 'i').test(bare)) {
     return false
   }
+  if (isSplitLaterSynthesisRow(line) || isUpdatedMetaResultClaim(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
   return nounThenResult.test(bare) || laterThenResult.test(bare) || isAddedTrialsClaim(bare)
@@ -807,6 +870,10 @@ function claimWantsSystematic(line) {
   return /系统综述|系统评价|systematic\s+review/i.test(line)
 }
 
+function claimWantsUpdatedAnalysis(line) {
+  return /更新分析|更新荟萃|updated\s+analysis|updated\s+meta/i.test(stripCites(line)) || isAfterNewTrialsClaim(line)
+}
+
 function recordIsSystematic(record) {
   if (record?.kind === 'cochrane') return true
   return /系统综述|系统评价|systematic\s+review|cochrane database/i.test(recordBlob(record)) || recordIsMeta(record)
@@ -817,7 +884,7 @@ function findSynthesisSource(line, ctx) {
   const citedKeys = new Set(cited.map((record) => record.key))
   let list = ctx.pool.filter((record) => synthesisEligible(record, line, ctx.question, citedKeys.has(record.key)))
   if (claimWantsMeta(line)) list = list.filter(recordIsMeta)
-  else if (claimWantsSystematic(line)) list = list.filter(recordIsSystematic)
+  else if (claimWantsSystematic(line) || claimWantsUpdatedAnalysis(line)) list = list.filter(recordIsSystematic)
   const names = namedStudies(line)
   if (names.length) {
     const named = list.filter((record) => names.some((name) => titleHasName(record, name)))
