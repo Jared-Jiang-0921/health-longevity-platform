@@ -28,6 +28,9 @@ export default function MessageBubble({
   followupsLabel,
   followupCatLabels,
   onFollowup,
+  auditKnownLabel,
+  auditUnknownLabel,
+  auditUnknown,
   downvoted,
   canDownvote,
   onDownvote,
@@ -42,7 +45,10 @@ export default function MessageBubble({
   const isUser = role === 'user'
   const list = Array.isArray(sources) ? sources : []
   const related = Array.isArray(relatedReading) ? relatedReading : []
+  const unknown = Array.isArray(auditUnknown) ? auditUnknown.filter(Boolean) : []
   const body = isUser ? content : stripBibliographySection(content)
+  const showKnownLabel = !isUser && unknown.length > 0 && Boolean(body || list.length)
+  const showStatus = !isUser && Boolean(body || unknown.length)
 
   function sourcePrefix(s) {
     if (s?.evidenceType) return `${s.evidenceType} · `
@@ -57,14 +63,25 @@ export default function MessageBubble({
     if (openCite) cardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [openCite])
 
+  function downloadMarkdown() {
+    const parts = []
+    if (showKnownLabel && auditKnownLabel) parts.push(auditKnownLabel)
+    if (body) parts.push(body)
+    if (unknown.length) {
+      parts.push(`${auditUnknownLabel || '未知'}\n${unknown.map((item) => `- ${item}`).join('\n')}`)
+    }
+    return parts.join('\n\n')
+  }
+
   async function onDownload() {
-    if (!body || exporting) return
+    const markdown = downloadMarkdown()
+    if (!markdown || exporting) return
     setExporting(true)
     setExportError('')
     try {
       const { downloadConsultDocx } = await import('../../lib/consultDocx')
       await downloadConsultDocx({
-        markdown: body,
+        markdown,
         sources: list,
         disclaimer,
         title: docTitle || 'AI 健康咨询',
@@ -96,13 +113,18 @@ export default function MessageBubble({
             <div className="msg-bubble-text">{content}</div>
           </>
         ) : (
-          <MessageMarkdown
-            content={body}
-            sources={list}
-            onCite={(n, src) => setOpenCite({ n, src })}
-          />
+          <>
+            {showKnownLabel ? <span className="msg-audit-label">{auditKnownLabel || '已知'}</span> : null}
+            {body ? (
+              <MessageMarkdown
+                content={body}
+                sources={list}
+                onCite={(n, src) => setOpenCite({ n, src })}
+              />
+            ) : null}
+          </>
         )}
-        {!isUser && body && sourcesError ? (
+        {!isUser && showStatus && sourcesError ? (
           <p className="msg-sources-empty" role="status">{sourcesError}</p>
         ) : null}
         {!isUser && list.length > 0 ? (
@@ -138,8 +160,18 @@ export default function MessageBubble({
             ))}
           </div>
         ) : null}
-        {!isUser && list.length === 0 && body && sourcesEmpty ? (
+        {!isUser && list.length === 0 && showStatus && sourcesEmpty ? (
           <p className="msg-sources-empty" role="status">{sourcesEmpty}</p>
+        ) : null}
+        {!isUser && unknown.length ? (
+          <div className="msg-unknown" aria-label={auditUnknownLabel || '未知'}>
+            <span className="msg-audit-label">{auditUnknownLabel || '未知'}</span>
+            <ul className="msg-unknown-list">
+              {unknown.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
         {!isUser && Array.isArray(followups) && followups.length && onFollowup ? (
           <div className="msg-followups" aria-label={followupsLabel || 'follow-ups'}>
@@ -172,7 +204,7 @@ export default function MessageBubble({
             />
           </div>
         ) : null}
-        {!isUser && exportable && body ? (
+        {!isUser && exportable && (body || unknown.length) ? (
           <div className="msg-export">
             <button type="button" className="msg-export-btn" onClick={onDownload} disabled={exporting}>
               {exporting ? (downloadBusy || '正在生成…') : (downloadLabel || '下载 Word / WPS')}

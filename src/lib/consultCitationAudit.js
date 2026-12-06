@@ -62,6 +62,8 @@ const COPY = {
     emptyNotice: '本节未附参考文献。',
     retrievalErrorNotice: '文献检索没有完成。本节未附参考文献。',
     retrievalErrorOnly: '文献检索没有完成。',
+    knownHeading: '已知',
+    unknownHeading: '未知',
     refsHeading: '参考文献',
     relatedHeading: '相关阅读（这些条目未被正文引用，未必支撑其中的具体主张）',
   },
@@ -84,6 +86,8 @@ const COPY = {
     emptyNotice: 'This section has no reference list.',
     retrievalErrorNotice: 'Literature retrieval did not finish. This section has no reference list.',
     retrievalErrorOnly: 'Literature retrieval did not finish.',
+    knownHeading: 'Known',
+    unknownHeading: 'Not restated',
     refsHeading: 'References',
     relatedHeading: 'Further reading (not cited in the answer, and not evidence for a specific sentence)',
   },
@@ -1128,16 +1132,20 @@ export function consultNoticeCopy(lang = 'zh') {
 
 export function formatAuditedConsultText(audited, lang = 'zh', options = {}) {
   const copy = copyFor(lang)
-  const body = String(audited?.body || '').trim()
+  const view = presentKnownUnknown(audited, lang)
+  const split = view.unknown.length > 0
+  const prose = split ? view.known : String(audited?.body || '').trim()
   const references = Array.isArray(audited?.references) ? audited.references : []
   const related = Array.isArray(audited?.relatedReading) ? audited.relatedReading : []
   const notices = professionalConsultNotices({
     references,
     retrievalError: options?.retrievalError || '',
     lang,
-    body,
+    body: String(audited?.body || ''),
   })
-  const lines = [body, '']
+  const lines = []
+  if (split && prose) lines.push(copy.knownHeading)
+  if (prose) lines.push(prose, '')
   if (notices.sourcesError) lines.push(notices.sourcesError, '')
   if (references.length) {
     lines.push(`${copy.refsHeading}:`)
@@ -1146,10 +1154,127 @@ export function formatAuditedConsultText(audited, lang = 'zh', options = {}) {
   } else if (notices.sourcesEmpty) {
     lines.push(notices.sourcesEmpty, '')
   }
+  if (split) {
+    lines.push(copy.unknownHeading)
+    for (const item of view.unknown) lines.push(`- ${item}`)
+    lines.push('')
+  }
   if (related.length) {
     lines.push(`${copy.relatedHeading}:`)
     for (const item of related) lines.push(formatItem(item))
     lines.push('')
   }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()
+}
+
+const REFUSAL_KEYS = [
+  'singleDose',
+  'dose',
+  'percent',
+  'itp',
+  'whi',
+  'everolimus',
+  'unsourced',
+  'clocksBare',
+  'clocksWithOther',
+  'named',
+  'quantitative',
+  'method',
+  'literature',
+  'synthesis',
+]
+
+function refusalCores(copy) {
+  return REFUSAL_KEYS
+    .map((key) => String(copy?.[key] || '').trim())
+    .filter((core) => core.length >= 8)
+}
+
+function earliestRefusal(text, cores) {
+  let best = null
+  for (const core of cores) {
+    const at = text.indexOf(core)
+    if (at < 0) continue
+    if (!best || at < best.at || (at === best.at && core.length > best.core.length)) {
+      best = { at, core }
+    }
+  }
+  return best
+}
+
+function continuationAfterRefusal(rest) {
+  const patterns = [/^([，,][^。\n.]{1,80})([。.]?)/, /^([但而][^。\n.]{1,80})([。.]?)/]
+  for (const pattern of patterns) {
+    const match = rest.match(pattern)
+    if (!match) continue
+    const clause = match[1].replace(/^[，,但而]/, '')
+    if (!isLimitLine(clause) && !isLimitLine(match[1])) continue
+    return match[0]
+  }
+  return ''
+}
+
+function tidyKnown(text) {
+  return String(text || '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]*[，,]+[ \t]*/g, '\n')
+    .replace(/[，,][ \t]*(?=\n|$)/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function splitAuditedBody(body, copy) {
+  const cores = refusalCores(copy)
+  const unknown = []
+  const seen = new Set()
+  let rest = String(body || '')
+  while (rest) {
+    const found = earliestRefusal(rest, cores)
+    if (!found) break
+    const after = rest.slice(found.at + found.core.length)
+    const extra = continuationAfterRefusal(after)
+    const span = `${found.core}${extra}`.replace(/\s+/g, ' ').trim()
+    const key = span
+    if (key && !seen.has(key)) {
+      seen.add(key)
+      unknown.push(span)
+    }
+    rest = `${rest.slice(0, found.at)}${after.slice(extra.length)}`
+  }
+  return { known: tidyKnown(rest), unknown }
+}
+
+/**
+ * 专业回答的可读分层。只搬动审计已经写进正文的改写句：
+ * 留下来的正文是「已知」，改写句是「未知」。参考文献仍用审计留下的条目。
+ * 不另做一轮引用判断，也不把安全拦截改写成「未获批」。
+ */
+export function presentKnownUnknown(audited, lang = 'zh') {
+  const copy = copyFor(lang)
+  const split = splitAuditedBody(String(audited?.body || ''), copy)
+  return {
+    known: split.known,
+    unknown: split.unknown,
+    knownHeading: copy.knownHeading,
+    unknownHeading: copy.unknownHeading,
+    references: Array.isArray(audited?.references) ? audited.references : [],
+    relatedReading: Array.isArray(audited?.relatedReading) ? audited.relatedReading : [],
+  }
+}
+
+/**
+ * 网站只在专业回答、且这一轮没有被安全策略拦截时使用上面的分层。
+ * 没有改写句时返回 null，正文保持审计后的原样。
+ */
+export function professionalAnswerView(presentation, options = {}) {
+  if (!presentation || options.blocked) return null
+  const lang = options.lang || 'zh'
+  const view = presentKnownUnknown({
+    body: presentation.content ?? presentation.body ?? '',
+    references: presentation.sources ?? presentation.references ?? [],
+    relatedReading: presentation.relatedReading ?? [],
+  }, lang)
+  if (!view.unknown.length) return null
+  return view
 }

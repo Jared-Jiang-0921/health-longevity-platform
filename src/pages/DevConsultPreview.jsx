@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import ChatWindow from '../components/consult/ChatWindow'
+import { restoreStoredFollowups } from '../lib/consultText'
 import '../pages/Consult.css'
 
 const COPY = {
@@ -27,6 +28,15 @@ const COPY = {
   europepmc: '检索欧洲 PMC',
   europepmcHint: '默认关闭',
   disclaimer: '本地模拟界面，不会发送到咨询接口。',
+  followups: '可以接着问',
+  followupCats: {
+    western: '西医',
+    functional: '功能医学',
+    longevity: '长寿医学',
+    tcm: '中医药',
+    related: '针对本题',
+  },
+  sources: '参考文献',
 }
 
 const LONG = '这是一条用于检查滚动的模拟回复。睡眠、步行和饮食记录只放在对话区里，输入框、当前模式和文献开关应留在下方，不应被顶出可视区域。'.repeat(4)
@@ -65,6 +75,25 @@ function noticeSeed() {
   ]
 }
 
+function reopenedAnswer() {
+  const stored = {
+    id: 'ka',
+    role: 'assistant',
+    sources: [],
+    content: [
+      '目前没有看到该成分被批准用于抗衰老。',
+      '',
+      '资料显示小鼠有效剂量换算到人约 350 mg/日。',
+      '',
+      ':::followups',
+      '西医 | 这项人体证据还有哪些限度',
+      '长寿 | 没有被批准用于抗衰老是什么意思',
+      ':::',
+    ].join('\n'),
+  }
+  return restoreStoredFollowups(stored)
+}
+
 function Panel({ title, initialEntry, initialSession, messages }) {
   const [entry, setEntry] = useState(initialEntry)
   const [sessionOpen, setSessionOpen] = useState(initialSession)
@@ -93,7 +122,7 @@ export default function DevConsultPreview() {
   return (
     <div className="page-content dev-consult-preview">
       <p className="dev-consult-banner" role="note">
-        本地模拟界面，不是线上后端，也不会发送提问。没有登录，没有调用模型。上面演示打开一条普通历史后开关消失但记录类型不变；中间演示专业入口的三个文献开关，默认关闭。最下面一条专业历史用来看参考文献为空，以及检索失败时的提示。
+        本地模拟界面，不是线上后端，也不会发送提问。没有登录，没有调用模型。上面演示打开一条普通历史后开关消失但记录类型不变；中间演示专业入口的三个文献开关，默认关闭。再下一条专业历史用来看参考文献为空，以及检索失败时的提示。最下面模拟重新打开一条专业回答：随访芯片从已保存的正文恢复，已知和未知来自现有文献审核。
       </p>
       <Panel title="已打开的普通咨询历史" initialEntry="general" initialSession />
       <Panel title="专业健康长寿入口" initialEntry="professional" initialSession={false} />
@@ -101,6 +130,19 @@ export default function DevConsultPreview() {
         title="专业回答：空参考文献与检索失败提示"
         initialEntry="professional"
         messages={noticeSeed()}
+      />
+      <Panel
+        title="重新打开的专业回答：随访芯片与已知、未知"
+        initialEntry="professional"
+        messages={[
+          { id: 'kq', role: 'user', content: '这个成分能不能用于抗衰老？', sources: [] },
+          {
+            id: 'ka',
+            role: 'assistant',
+            sources: [],
+            ...reopenedAnswer(),
+          },
+        ]}
       />
     </div>
   )

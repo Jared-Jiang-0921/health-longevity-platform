@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
-import { stripBibliographySection, parseFollowups, normalizeFollowups } from '../../lib/consultText'
-import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices } from '../../lib/consultCitationAudit'
+import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
+import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
 import { recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
 import {
   blobToBase64,
@@ -97,13 +97,15 @@ function auditSignature(messages, index, lang, sessionId) {
 }
 
 function mapStoredMessage(row) {
+  const restored = restoreStoredFollowups(row)
   return {
     id: row.id || '',
     role: row.role,
-    content: row.content || '',
+    content: restored.content,
     sources: row.role === 'assistant' ? flattenStoredSources(row.sources) : [],
     blocked: Boolean(row.blocked),
     downvoted: row.feedback_reason != null,
+    followups: restored.followups,
   }
 }
 
@@ -737,6 +739,7 @@ export default function ChatWindow({
           const streaming = sending && i === messages.length - 1
           const signature = m.role === 'assistant' ? auditSignature(messages, i, lang, sessionId) : ''
           const resolved = signature && auditTick >= 0 ? resolvedRef.current.get(signature) : null
+          // 已知 / 未知只用于专业咨询。自我健康促进和中医不跑这层文献结构。
           const gated = m.role === 'assistant' && isProfessional && !streaming
             ? (resolved || presentProfessionalAnswer({
               question: questionBefore(messages, i),
@@ -745,6 +748,7 @@ export default function ChatWindow({
               lang,
             }))
             : null
+          const view = gated ? professionalAnswerView(gated, { blocked: Boolean(m.blocked), lang }) : null
           const notices = gated
             ? professionalConsultNotices({
               references: gated.sources,
@@ -757,7 +761,10 @@ export default function ChatWindow({
           <MessageBubble
             key={`${m.role}-${i}`}
             role={m.role}
-            content={gated ? gated.content : m.content}
+            content={view ? view.known : (gated ? gated.content : m.content)}
+            auditKnownLabel={view?.knownHeading || ''}
+            auditUnknownLabel={view?.unknownHeading || ''}
+            auditUnknown={view?.unknown || []}
             attachments={m.attachments}
             sources={streaming ? [] : (gated ? gated.sources : (m.sources || []))}
             relatedReading={gated ? gated.relatedReading : []}

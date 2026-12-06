@@ -74,6 +74,42 @@ export function parseFollowupItems(block) {
   return items
 }
 
+function storedFollowupField(raw) {
+  let value = raw
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!trimmed.startsWith('[')) return []
+    try {
+      value = JSON.parse(trimmed)
+    } catch {
+      return []
+    }
+  }
+  return normalizeFollowups(value)
+}
+
+/**
+ * 重开会话时恢复这一轮的随访芯片。
+ * 优先用消息上已有的 followups；没有的话再从正文末尾的 :::followups 解析。
+ * 不向咨询后端要新接口。
+ */
+export function followupsFromStoredMessage(row) {
+  if (!row || row.role !== 'assistant') return []
+  const fromField = storedFollowupField(row.followups)
+  if (fromField.length) return fromField
+  return parseFollowups(row.content || '')
+}
+
+/** 助手消息去掉 :::followups 原文，芯片另行保留。用户消息原样返回。 */
+export function restoreStoredFollowups(row) {
+  const content = String(row?.content || '')
+  if (!row || row.role !== 'assistant') return { content, followups: [] }
+  return {
+    content: stripFollowupBlock(content),
+    followups: followupsFromStoredMessage(row),
+  }
+}
+
 /** 兼容后端对象数组或旧的纯字符串列表 */
 export function normalizeFollowups(raw) {
   if (!Array.isArray(raw) || !raw.length) return []
