@@ -1315,6 +1315,87 @@ test('CKD and newly diagnosed diabetes vitamin D papers stay out of references f
   assert.equal(audited.references.some((item) => item.pmid === '55530141'), true)
 })
 
+test('post-2019 update wording and a later trial count are not left on one trial or the 2014 review', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '55530161',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530162',
+    title: 'Vitamin D and cardiovascular disease in postmenopausal women: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530151',
+    title: 'Vitamin D supplementation and mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const banned = /2019 年之后加入的大样本研究|后来又有 17 项|17\s*项随机对照试验|还保留的一点信号|降低死于癌症的风险|大型更新后不再有统计学显著获益/
+  const body = [
+    '对健康成年人，常规补充维生素 D 目前不被大型试验支持用来专门降低心血管病或癌症发生率或全因死亡率 [来源1]。2019 年之后加入的大样本研究改变了早年的乐观估计。',
+    '## Cochrane 系统评价的更新轨迹',
+    '2014 年的 Cochrane 系统评价曾提示 [来源2]，补充维生素 D 可能降低全因死亡率。但后来又有 17 项随机对照试验发表 [来源1]，其中一些规模非常大',
+    '目前还保留的一点信号是：维生素 D3 补充似乎确实能降低死于癌症的风险，但效果很小。',
+    '| 项目 | 现有证据支持的情况 | 不支持的情况 |',
+    '|---|---|---|',
+    '| 全因死亡 | 大型更新后不再有统计学显著获益 | 不等于所有人群都无获益 |',
+    'VITAL 研究把 25000 多名男性和女性随机分到维生素 D 组 [来源1]。',
+  ].join('\n')
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 80).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(audited.body, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /25000\s*多名/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.match(audited.body, /2014 年的 Cochrane 系统评价曾提示/)
+  assert.match(audited.body, /可能降低全因死亡率/)
+  assert.equal(citePmid(audited, '2014 年的 Cochrane'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '55530161'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530162'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, laterMeta, editorial, narrative],
+  })
+  for (const snippet of ['2019 年之后加入的大样本研究', '17 项随机对照试验', '还保留的一点信号', '大型更新后不再有统计学显著获益']) {
+    assert.equal(citePmid(kept, snippet), '55530151', snippet)
+  }
+  assert.notEqual(citePmid(kept, '17 项随机对照试验'), '30415629')
+  assert.notEqual(citePmid(kept, '17 项随机对照试验'), '24414552')
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '2014 年的 Cochrane'), '24414552')
+  assert.equal(kept.references.some((item) => item.pmid === '55530161'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '55530162'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
