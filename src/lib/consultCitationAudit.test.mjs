@@ -1396,6 +1396,100 @@ test('post-2019 update wording and a later trial count are not left on one trial
   assert.equal(kept.references.some((item) => item.pmid === '55530162'), false)
 })
 
+test('a follow-up meta label split across table cells is not left without a later review', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '38896587',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530172',
+    title: 'Vitamin D and cardiovascular disease in adults: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530171',
+    title: 'Vitamin D supplementation and mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const official = '| 后续更新荟萃分析 | 总死亡率下降不再有统计学意义；维生素 D3 对癌症死亡可能只有很小获益 |'
+  const banned = /后续更新荟萃分析|总死亡率下降不再有统计学意义|癌症死亡可能只有很小获益|很小获益/
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 80).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const body = [
+    '| VITAL 研究，25000 多名成年人 | 维生素 D 与鱼油均未预防主要心血管事件、癌症或过早死亡 | [来源1]',
+    official,
+    '2014 年的 Cochrane 系统评价曾提示补充维生素 D 可能降低全因死亡率 [来源2]。',
+  ].join('\n')
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(audited.body, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /25000\s*多名/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.match(audited.body, /2014 年的 Cochrane 系统评价曾提示/)
+  assert.equal(citePmid(audited, '2014 年的 Cochrane'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530172'), false)
+
+  const swapped = auditConsultAnswer({
+    question: Q4,
+    body: '| 维生素 D3 对癌症死亡可能只有很小获益 | 后续的更新荟萃分析 |',
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(swapped.body, /很小获益|后续的更新荟萃分析/)
+  assert.match(swapped.body, /没有可核对的对应文献/)
+  assert.equal(swapped.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(swapped.references.some((item) => item.pmid === '38896587'), false)
+
+  const pooled = auditConsultAnswer({
+    question: Q4,
+    body: '| 后来更新汇总分析 | 总死亡率下降不再有统计学意义 |',
+    candidates: [vital, cochrane, narrative],
+  })
+  assert.doesNotMatch(pooled.body, /后来更新汇总分析|总死亡率下降不再有统计学意义/)
+  assert.match(pooled.body, /没有可核对的对应文献/)
+  assert.equal(pooled.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(pooled.references.some((item) => item.pmid === '55530172'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative, laterMeta],
+  })
+  assert.equal(citePmid(kept, '后续更新荟萃分析'), '55530171')
+  assert.equal(citePmid(kept, '总死亡率下降不再有统计学意义'), '55530171')
+  assert.notEqual(citePmid(kept, '后续更新荟萃分析'), '30415629')
+  assert.notEqual(citePmid(kept, '后续更新荟萃分析'), '24414552')
+  assert.notEqual(citePmid(kept, '后续更新荟萃分析'), '38896587')
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '2014 年的 Cochrane'), '24414552')
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {

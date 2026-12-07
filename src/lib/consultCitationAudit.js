@@ -25,6 +25,7 @@
  *   「更新后的荟萃分析」「更新后的汇总分析」，以及「加入大型试验后结论被削弱」，同样算后来的发现。
  *   「某年之后加入的大样本研究」「后来又有 N 项随机对照试验」「大型更新后不再有统计学显著获益」
  *   「还保留的一点信号」，也算后来的发现。单项试验或更早综述不能支撑这些数字或更新结论。
+ *   表格里的「后续更新荟萃分析」以及相近说法（后续的更新荟萃、后来更新汇总）同样算后来的发现。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
@@ -798,6 +799,13 @@ function isLeftoverUpdateSignal(line) {
     && /降低|下降|死亡|癌症|获益|风险/.test(bare)
 }
 
+function isFollowupMetaLabel(line) {
+  const bare = stripCites(line)
+  return /(?:后续|后来|随后|其后)(?:的)?更新(?:的)?(?:荟萃分析|汇总分析|荟萃|汇总|系统评价|系统综述)/.test(bare)
+    || /(?:后续|后来|随后|其后)(?:的)?(?:荟萃分析|汇总分析)/.test(bare)
+    || /更新荟萃分析|更新汇总分析/.test(bare)
+}
+
 function tableCells(line) {
   const trimmed = String(line || '').trim().replace(/｜/g, '|')
   if (!trimmed.startsWith('|')) return null
@@ -809,6 +817,7 @@ function cellHasUpdatedMetaLanguage(cell) {
   if (!bare) return false
   if (isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return true
   if (/更新后的\s*(?:荟萃分析|汇总分析|系统评价|系统综述|荟萃|汇总)|更新分析|更新后的分析|大型更新后|更新后/.test(bare)) return true
+  if (isFollowupMetaLabel(bare)) return true
   if (isUpdatedMetaResultClaim(bare)) return true
   if (new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n]{0,32}(?:${SYNTHESIS_NOUN})`, 'i').test(bare)) return true
   return new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n]{0,24}(?:${LATER_SYNTHESIS})`, 'i').test(bare)
@@ -821,6 +830,8 @@ function cellHasSynthesisFinding(cell) {
     return true
   }
   if (isWeakenedConclusion(bare)) return true
+  if (/很小获益|获益很小|小幅获益|只有很小/.test(bare)) return true
+  if (/(?:总|全因|癌症)死亡率/.test(bare) && /下降|降低|不再|显著|获益|很小/.test(bare)) return true
   if (isLimitLine(bare) && !/下降|降低|升高|增加|减少|改善|不再|显著|统计学意义|信号|mortality|signal|reduc/i.test(bare)) {
     return false
   }
@@ -855,6 +866,7 @@ function isLaterSynthesisClaim(line) {
     || isUpdatedMetaResultClaim(bare)
     || isPostYearLargeSampleUpdate(bare)
     || isLeftoverUpdateSignal(bare)
+    || isFollowupMetaLabel(bare)
 }
 
 function isSynthesisClaim(line) {
@@ -865,6 +877,7 @@ function isSynthesisClaim(line) {
   }
   if (isSplitLaterSynthesisRow(line) || isUpdatedMetaResultClaim(bare)) return true
   if (isPostYearLargeSampleUpdate(bare) || isLeftoverUpdateSignal(bare)) return true
+  if (isFollowupMetaLabel(bare) && /下降|降低|不再有统计|很小获益|获益很小|总死亡率|全因死亡率|癌症死亡/.test(bare)) return true
   if (isAfterNewTrialsClaim(bare) && isWeakenedConclusion(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
@@ -949,6 +962,7 @@ function claimWantsUpdatedAnalysis(line) {
     || isAddedTrialsClaim(bare)
     || isPostYearLargeSampleUpdate(bare)
     || isLeftoverUpdateSignal(bare)
+    || isFollowupMetaLabel(bare)
 }
 
 function recordIsCochrane(record) {
