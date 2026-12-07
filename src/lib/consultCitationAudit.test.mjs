@@ -1254,6 +1254,67 @@ test('later meta wording split from its citation, and an off-topic pediatric rev
   if (/延长寿命/.test(kept.body)) assert.equal(citePmid(kept, '延长寿命'), '24414552')
 })
 
+test('CKD and newly diagnosed diabetes vitamin D papers stay out of references for the healthy-adult question', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const adultTrial = paper({
+    pmid: '55530141',
+    title: 'Vitamin D supplementation and cardiovascular events in healthy adults: a randomized trial',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2018 Jun',
+  })
+  const ckd = paper({
+    pmid: '19821446',
+    title: 'Vitamin D compounds for people with chronic kidney disease not requiring dialysis',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2009 Oct 7',
+    kind: 'cochrane',
+    journal: 'Cochrane Database Syst Rev',
+  })
+  const diabetes = paper({
+    pmid: '42751891',
+    title: 'Vitamin D metabolites, genetic variants, and risk of cardiovascular diseases among individuals with newly diagnosed type 2 diabetes: a prospective study',
+    publicationTypes: ['Journal Article'],
+    pubdate: '2026 Oct 5',
+  })
+  const pediatric = paper({
+    pmid: '42864371',
+    title: 'Effect of vitamin D supplementation on serum vitamin D levels and health outcomes in pediatric population with obesity/overweight: a systematic review and meta-analysis',
+    publicationTypes: ['Journal Article', 'Systematic Review', 'Meta-Analysis'],
+    pubdate: '2026 Nov',
+  })
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body: [
+      'VITAL 试验没有降低健康成年人的主要心血管事件或癌症发生 [来源1]。',
+      '2014 年 Cochrane 系统评价报告，补充维生素 D 与成人全因死亡风险下降有关 [来源2]。',
+      '另一项健康成年人的随机试验补充维生素 D 后，主要心血管事件没有下降 [来源3]。',
+      '非透析慢性肾病患者使用维生素 D 化合物的系统评价也讨论了生化指标 [来源4]。',
+      '新诊断 2 型糖尿病患者中，维生素 D 代谢物与心血管风险的前瞻性观察显示相关 [来源5]。',
+      '儿童肥胖人群的维生素 D 补充综述不在本题范围 [来源6]。',
+    ].join('\n'),
+    candidates: [vital, cochrane, adultTrial, ckd, diabetes, pediatric],
+  })
+  for (const pmid of ['19821446', '42751891', '42864371']) {
+    assert.equal(audited.references.some((item) => item.pmid === pmid), false, pmid)
+    assert.equal(audited.relatedReading.some((item) => item.pmid === pmid), false, pmid)
+  }
+  assert.equal(audited.references.find((item) => item.pmid === '30415629').evidenceType, '原始研究')
+  assert.equal(audited.references.find((item) => item.pmid === '24414552').evidenceType, '系统综述')
+  assert.equal(audited.references.some((item) => item.pmid === '55530141'), true)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
