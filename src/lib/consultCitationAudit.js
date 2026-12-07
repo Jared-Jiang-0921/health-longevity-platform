@@ -28,6 +28,9 @@
  *   表格里的「后续更新荟萃分析」以及相近说法（后续的更新荟萃、后来更新汇总）同样算后来的发现。
  *   「纳入 VITAL 等大型研究后不再有统计学意义」「更新后证据减弱」
  *   「在更新后的荟萃分析里还留下的一点信号」也算后来的发现。
+ *   「后来新增多项大型随机对照试验后」即使后面没有写出结论，以及
+ *   「可能有小幅下降，但效果很小，证据还不够硬」，也算后来的发现。
+ *   小节标题写「变化」或「更新轨迹」时，后面的后来试验分句同样算。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
@@ -772,7 +775,15 @@ function isAfterNewTrialsClaim(line) {
   if (/(?:后续|随后|其后|后来).{0,8}(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,30}试验/.test(bare)) return true
   if (/(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,30}(?:大型试验|大型随机)/.test(bare)) return true
   if (/(?:纳入|加入|并入)[^。\n|，,；;]{0,24}(?:VITAL|大型研究|这些大型)/i.test(bare)) return true
+  if (isLaterAddedLargeTrials(bare)) return true
   return /(?:after|following)\s+(?:these|those|the)\s+(?:new\s+)?(?:trials?|studies|rcts?)/i.test(bare)
+}
+
+function isLaterAddedLargeTrials(line) {
+  const bare = stripCites(line)
+  return /(?:后来|随后|后续|其后|然后).{0,12}(?:新增|增加|加入|纳入)[^。\n|，,；;]{0,24}(?:多项|若干|一批|一些|大型)?[^。\n|，,；;]{0,16}(?:大型)?(?:随机对照试验|随机试验|临床试验)/.test(bare)
+    || /新增多项[^。\n|，,；;]{0,16}(?:大型)?(?:随机对照试验|随机试验|试验)/.test(bare)
+    || /多项大型(?:随机对照试验|随机试验|试验)(?:后|之后)/.test(bare)
 }
 
 function isWeakenedConclusion(line) {
@@ -824,6 +835,28 @@ function isAfterTrialsSignificanceLoss(line) {
   const bare = stripCites(line)
   if (!isAfterNewTrialsClaim(bare)) return false
   return /不再有统计学意义|不再具有统计学意义|不再显著|死亡率下降|死亡风险下降|总死亡率/.test(bare)
+}
+
+function isResidualWeakBenefit(line) {
+  const bare = stripCites(line)
+  if (!bare || isHistoricalReviewOwnFinding(bare)) return false
+  const small = /小幅下降|小幅降低|效果很小|效果较小|幅度很小/.test(bare)
+  const weak = /证据还不够硬|证据不够硬|还不够硬|证据不够坚实|证据不足/.test(bare)
+  if (small && weak) return true
+  return /癌症死亡|死于癌症/.test(bare) && /小幅下降|效果很小/.test(bare) && /下降|降低/.test(bare)
+}
+
+function isUpdateSectionHeading(line) {
+  const bare = stripCites(String(line || '')).replace(/^#{1,6}\s*/, '').replace(/\*\*/g, '').trim()
+  if (!bare || bare.length > 40 || /[。！？]/.test(bare)) return false
+  return /变化|更新轨迹|更新后/.test(bare)
+}
+
+function isHeadingScopedLaterClause(line) {
+  const bare = stripCites(line)
+  if (!bare) return false
+  if (isHistoricalReviewOwnFinding(bare) && !/(?:后来|随后|后续|新增)/.test(bare)) return false
+  return /(?:后来|随后|后续|新增|多项)/.test(bare) && /试验/.test(bare)
 }
 
 function isFollowupMetaLabel(line) {
@@ -897,6 +930,8 @@ function isLaterSynthesisClaim(line) {
     || isUpdateEvidenceWeakened(bare)
     || isAfterTrialsSignificanceLoss(bare)
     || isSmallCancerDeathBenefit(bare)
+    || isLaterAddedLargeTrials(bare)
+    || isResidualWeakBenefit(bare)
     || isSplitLaterSynthesisRow(line)
 }
 
@@ -910,6 +945,7 @@ function isSynthesisClaim(line) {
   if (isPostYearLargeSampleUpdate(bare) || isLeftoverUpdateSignal(bare)) return true
   if (isFollowupMetaLabel(bare) && /下降|降低|不再有统计|很小获益|获益很小|总死亡率|全因死亡率|癌症死亡/.test(bare)) return true
   if (isUpdateEvidenceWeakened(bare) || isAfterTrialsSignificanceLoss(bare) || isSmallCancerDeathBenefit(bare)) return true
+  if (isLaterAddedLargeTrials(bare) || isResidualWeakBenefit(bare)) return true
   if (isAfterNewTrialsClaim(bare) && isWeakenedConclusion(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
@@ -987,7 +1023,7 @@ function claimWantsSystematic(line) {
   return /系统综述|系统评价|systematic\s+review/i.test(line)
 }
 
-function claimWantsUpdatedAnalysis(line) {
+function claimWantsUpdatedAnalysis(line, ctx) {
   const bare = stripCites(line)
   return /更新分析|更新荟萃|更新后的(?:荟萃|汇总|系统)?分析|大型更新后|updated\s+analysis|updated\s+meta/i.test(bare)
     || isAfterNewTrialsClaim(bare)
@@ -998,6 +1034,9 @@ function claimWantsUpdatedAnalysis(line) {
     || isUpdateEvidenceWeakened(bare)
     || isAfterTrialsSignificanceLoss(bare)
     || isSmallCancerDeathBenefit(bare)
+    || isLaterAddedLargeTrials(bare)
+    || isResidualWeakBenefit(bare)
+    || (Boolean(ctx?.updateSection) && isHeadingScopedLaterClause(bare))
 }
 
 function recordIsCochrane(record) {
@@ -1015,7 +1054,7 @@ function findSynthesisSource(line, ctx) {
   const citedKeys = new Set(cited.map((record) => record.key))
   let list = ctx.pool.filter((record) => synthesisEligible(record, line, ctx.question, citedKeys.has(record.key)))
   if (claimWantsMeta(line)) list = list.filter(recordIsMeta)
-  else if (claimWantsSystematic(line) || claimWantsUpdatedAnalysis(line)) list = list.filter(recordIsSystematic)
+  else if (claimWantsSystematic(line) || claimWantsUpdatedAnalysis(line, ctx)) list = list.filter(recordIsSystematic)
   if (/cochrane/i.test(stripCites(line)) && !isLaterSynthesisClaim(line)) {
     list = list.filter(recordIsCochrane)
     if (!list.length) return null
@@ -1087,9 +1126,10 @@ function rewriteMixedClauses(line, ctx) {
       prev.synthesis = true
       continue
     }
+    const scoped = Boolean(ctx.updateSection) && isHeadingScopedLaterClause(item.text)
     units.push({
-      later: isLaterSynthesisClaim(item.text),
-      synthesis: isSynthesisClaim(item.text),
+      later: isLaterSynthesisClaim(item.text) || scoped,
+      synthesis: isSynthesisClaim(item.text) || scoped,
       items: [item],
     })
   }
@@ -1188,9 +1228,16 @@ function isSectionLabel(line) {
 
 function rewriteBody(body, ctx) {
   let sectionCites = ''
+  let updateSection = false
   return String(body || '').split('\n').map((line) => {
-    if (/^\s*#{1,6}\s+\S/.test(line) && !citeMarks(line)) sectionCites = ''
-    if (isSectionLabel(line)) sectionCites = citeMarks(line)
+    if (/^\s*#{1,6}\s+\S/.test(line)) {
+      sectionCites = citeMarks(line)
+      updateSection = isUpdateSectionHeading(line)
+    } else if (isSectionLabel(line) && !/[，,。]/.test(stripCites(line))) {
+      sectionCites = citeMarks(line)
+      updateSection = isUpdateSectionHeading(line)
+    }
+    ctx.updateSection = updateSection
     if (/^\s*\|/.test(line) && !citeMarks(line) && sectionCites && isSplitLaterSynthesisRow(line)) {
       return rewriteLine(`${line} ${sectionCites}`, ctx)
     }
