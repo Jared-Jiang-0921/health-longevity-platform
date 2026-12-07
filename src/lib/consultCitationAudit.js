@@ -23,6 +23,8 @@
  *   后来或更新分析写在表格的一列、对应发现写在另一列时，整行仍是一条主张。
  *   小节标题上的 [来源N] 也算这行的引用。竖线不能把名词和结果拆开。
  *   「更新后的荟萃分析」「更新后的汇总分析」，以及「加入大型试验后结论被削弱」，同样算后来的发现。
+ *   「某年之后加入的大样本研究」「后来又有 N 项随机对照试验」「大型更新后不再有统计学显著获益」
+ *   「还保留的一点信号」，也算后来的发现。单项试验或更早综述不能支撑这些数字或更新结论。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
@@ -750,9 +752,12 @@ const LATER_SYNTHESIS = '后来的|随后的|后续的|更新后的|更新的|�
 
 function isAddedTrialsClaim(line) {
   const bare = stripCites(line)
-  if (/(?:新增|增加|又纳入|额外纳入|新纳入)[^。\n|，,；;]{0,20}\d+\s*项\s*(?:随机对照试验|随机试验|临床试验|RCTs?)/i.test(bare)) {
+  const count = '\\d+\\s*项\\s*(?:随机对照试验|随机试验|临床试验|RCTs?)'
+  if (new RegExp(`(?:新增|增加|又纳入|额外纳入|新纳入)[^。\\n|，,；;]{0,20}${count}`, 'i').test(bare)) {
     return true
   }
+  if (new RegExp(`(?:后来|随后|后续|其后).{0,8}(?:又有|另有|还有|有)\\s*${count}`, 'i').test(bare)) return true
+  if (new RegExp(`(?:又有|另有|新发表|又发表)\\s*${count}`, 'i').test(bare)) return true
   return /\d+\s*(?:additional|further|more|new)\s+(?:randomized(?:\s+controlled)?\s+trials?|rcts?)\b/i.test(bare)
 }
 
@@ -774,10 +779,23 @@ function isWeakenedConclusion(line) {
 function isUpdatedMetaResultClaim(line) {
   const bare = stripCites(line)
   if (!bare) return false
-  if (/更新后[^。\n|，,；;]{0,40}(?:不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|死亡率|死亡风险)/.test(bare)) {
+  if (/更新后[^。\n|，,；;]{0,40}(?:不再具有统计学意义|不再有统计学意义|不再有统计学显著|不再具有统计学显著|失去统计学意义|没有统计学意义|不再显著|统计学显著获益|死亡率|死亡风险)/.test(bare)) {
     return true
   }
+  if (/大型更新后/.test(bare) && /不再|显著|获益|死亡率|死亡/.test(bare)) return true
   return /updated\s+analysis[^.\n|]{0,60}(?:mortality|no longer|not statistically)/i.test(bare)
+}
+
+function isPostYearLargeSampleUpdate(line) {
+  const bare = stripCites(line)
+  return /(?:19|20)\d{2}\s*年\s*(?:之后|以后)[^。\n|，,；;]{0,24}(?:加入|纳入)[^。\n|，,；;]{0,24}(?:大样本|大型|新的研究|新研究)/.test(bare)
+    || /大样本研究改变了[^。\n]{0,16}(?:早年|先前|以前|原有)/.test(bare)
+}
+
+function isLeftoverUpdateSignal(line) {
+  const bare = stripCites(line)
+  return /(?:目前)?还保留的(?:一点|一个)?信号/.test(bare)
+    && /降低|下降|死亡|癌症|获益|风险/.test(bare)
 }
 
 function tableCells(line) {
@@ -790,7 +808,7 @@ function cellHasUpdatedMetaLanguage(cell) {
   const bare = stripCites(cell)
   if (!bare) return false
   if (isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return true
-  if (/更新后的\s*(?:荟萃分析|汇总分析|系统评价|系统综述|荟萃|汇总)|更新分析|更新后的分析/.test(bare)) return true
+  if (/更新后的\s*(?:荟萃分析|汇总分析|系统评价|系统综述|荟萃|汇总)|更新分析|更新后的分析|大型更新后|更新后/.test(bare)) return true
   if (isUpdatedMetaResultClaim(bare)) return true
   if (new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n]{0,32}(?:${SYNTHESIS_NOUN})`, 'i').test(bare)) return true
   return new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n]{0,24}(?:${LATER_SYNTHESIS})`, 'i').test(bare)
@@ -799,7 +817,7 @@ function cellHasUpdatedMetaLanguage(cell) {
 function cellHasSynthesisFinding(cell) {
   const bare = stripCites(cell)
   if (!bare || /不转述|未检索到|本节未附|没有可核对|不点名|不写出具体用量/.test(bare)) return false
-  if (/不再具有统计学意义|不再有统计学意义|失去统计学意义|没有统计学意义|不再显著|no longer statistically significant|no longer significant|not statistically significant/i.test(bare)) {
+  if (/不再具有统计学意义|不再有统计学意义|不再有统计学显著|不再具有统计学显著|失去统计学意义|没有统计学意义|不再显著|统计学显著获益|no longer statistically significant|no longer significant|not statistically significant/i.test(bare)) {
     return true
   }
   if (isWeakenedConclusion(bare)) return true
@@ -835,6 +853,8 @@ function isLaterSynthesisClaim(line) {
     || isAddedTrialsClaim(bare)
     || isAfterNewTrialsClaim(bare)
     || isUpdatedMetaResultClaim(bare)
+    || isPostYearLargeSampleUpdate(bare)
+    || isLeftoverUpdateSignal(bare)
 }
 
 function isSynthesisClaim(line) {
@@ -844,6 +864,7 @@ function isSynthesisClaim(line) {
     return false
   }
   if (isSplitLaterSynthesisRow(line) || isUpdatedMetaResultClaim(bare)) return true
+  if (isPostYearLargeSampleUpdate(bare) || isLeftoverUpdateSignal(bare)) return true
   if (isAfterNewTrialsClaim(bare) && isWeakenedConclusion(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
@@ -923,8 +944,11 @@ function claimWantsSystematic(line) {
 
 function claimWantsUpdatedAnalysis(line) {
   const bare = stripCites(line)
-  return /更新分析|更新荟萃|更新后的(?:荟萃|汇总|系统)?分析|updated\s+analysis|updated\s+meta/i.test(bare)
+  return /更新分析|更新荟萃|更新后的(?:荟萃|汇总|系统)?分析|大型更新后|updated\s+analysis|updated\s+meta/i.test(bare)
     || isAfterNewTrialsClaim(bare)
+    || isAddedTrialsClaim(bare)
+    || isPostYearLargeSampleUpdate(bare)
+    || isLeftoverUpdateSignal(bare)
 }
 
 function recordIsCochrane(record) {
