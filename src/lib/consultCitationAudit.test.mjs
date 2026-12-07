@@ -1490,6 +1490,100 @@ test('a follow-up meta label split across table cells is not left without a late
   assert.equal(citePmid(kept, '2014 年的 Cochrane'), '24414552')
 })
 
+test('an update after VITAL is not left on the 2014 Cochrane review', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '38896587',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530182',
+    title: 'Vitamin D and cardiovascular disease in adults: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530181',
+    title: 'Vitamin D supplementation and mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const mortality = '| 降低总死亡率 | 早期荟萃分析曾提示获益，纳入 VITAL 等大型研究后，死亡率下降不再有统计学意义 | 更新后证据减弱 | [来源2]'
+  const cancer = '| 降低癌症死亡 | 维生素 D3 似乎可降低死于癌症的风险，但效果很小 |'
+  const signal = '在更新后的荟萃分析里，唯一还留下的一点信号是：维生素 D3 可能降低死于癌症的风险，但效果很小。'
+  const banned = /纳入 VITAL 等大型研究后|死亡率下降不再有统计学意义|更新后证据减弱|似乎可降低死于癌症的风险|在更新后的荟萃分析里|还留下的一点信号|可能降低死于癌症的风险/
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 80).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const body = [
+    '| VITAL 研究，25000 多名成年人 | 维生素 D 与鱼油均未预防主要心血管事件、癌症或过早死亡 | [来源1]',
+    mortality,
+    cancer,
+    signal,
+    '2014 年的 Cochrane 系统评价曾提示补充维生素 D 可能降低全因死亡率 [来源2]。',
+  ].join('\n')
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(audited.body, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /25000\s*多名/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.match(audited.body, /2014 年的 Cochrane 系统评价曾提示/)
+  assert.match(audited.body, /可能降低全因死亡率/)
+  assert.equal(citePmid(audited, '2014 年的 Cochrane'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530182'), false)
+
+  const swapped = auditConsultAnswer({
+    question: Q4,
+    body: [
+      'VITAL 试验没有降低主要心血管事件 [来源1]。',
+      '| 更新后证据减弱 | 纳入这些大型研究后，总死亡率下降不再显著 |',
+    ].join('\n'),
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(swapped.body, /更新后证据减弱|纳入这些大型研究后|总死亡率下降不再显著/)
+  assert.match(swapped.body, /没有可核对的对应文献/)
+  assert.equal(swapped.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(swapped.references.some((item) => item.pmid === '38896587'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative, laterMeta],
+  })
+  for (const snippet of ['纳入 VITAL 等大型研究后', '似乎可降低死于癌症的风险', '在更新后的荟萃分析里']) {
+    assert.equal(citePmid(kept, snippet), '55530181', snippet)
+  }
+  assert.notEqual(citePmid(kept, '纳入 VITAL 等大型研究后'), '24414552')
+  assert.notEqual(citePmid(kept, '纳入 VITAL 等大型研究后'), '30415629')
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '2014 年的 Cochrane'), '24414552')
+  assert.equal(kept.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '55530182'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
