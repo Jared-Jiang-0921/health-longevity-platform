@@ -1584,6 +1584,110 @@ test('an update after VITAL is not left on the 2014 Cochrane review', () => {
   assert.equal(kept.references.some((item) => item.pmid === '55530182'), false)
 })
 
+test('later added large trials and a weak cancer-death signal are not left on one trial', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '38896587',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530192',
+    title: 'Vitamin D and cardiovascular disease in adults: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530191',
+    title: 'Vitamin D supplementation and mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const banned = /后来新增多项大型随机对照试验|可能有小幅下降|证据还不够硬|但后来的试验/
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 90).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const body = [
+    'VITAL 研究把 25000 多名男性和女性随机分到维生素 D 组 [来源1]。',
+    '| 癌症死亡 | 可能有小幅下降，但效果很小，证据还不够硬 |',
+    '## Cochrane 系统评价的变化',
+    '2014 年 Cochrane 系统评价 最初曾提示补充维生素 D 可能降低死亡率 [来源2]，但后来新增多项大型随机对照试验后 [来源1]',
+  ].join('\n')
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(audited.body, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /25000\s*多名/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.match(audited.body, /最初曾提示/)
+  assert.match(audited.body, /可能降低死亡率/)
+  assert.equal(citePmid(audited, '最初曾提示'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530192'), false)
+
+  const swapped = auditConsultAnswer({
+    question: Q4,
+    body: [
+      'VITAL 试验没有降低主要心血管事件 [来源1]。',
+      '| 可能有小幅下降，但效果很小，证据还不够硬 | 癌症死亡 |',
+    ].join('\n'),
+    candidates: [vital, cochrane, editorial],
+  })
+  assert.doesNotMatch(swapped.body, /可能有小幅下降|证据还不够硬/)
+  assert.match(swapped.body, /没有可核对的对应文献/)
+  assert.equal(swapped.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(swapped.references.some((item) => item.pmid === '30415629'), true)
+
+  const inherited = auditConsultAnswer({
+    question: Q4,
+    body: [
+      '## Cochrane 系统评价的变化',
+      '2014 年 Cochrane 系统评价最初曾提示补充维生素 D 可能降低死亡率 [来源2]，但后来的试验 [来源1]',
+    ].join('\n'),
+    candidates: [vital, cochrane, narrative],
+  })
+  assert.doesNotMatch(inherited.body, /但后来的试验/)
+  assert.match(inherited.body, /没有可核对的对应文献/)
+  assert.match(inherited.body, /最初曾提示/)
+  assert.equal(citePmid(inherited, '最初曾提示'), '24414552')
+  assert.equal(inherited.references.some((item) => item.pmid === '55530192'), false)
+  assert.equal(inherited.references.some((item) => item.pmid === '30415629'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative, laterMeta],
+  })
+  assert.equal(citePmid(kept, '后来新增多项大型随机对照试验'), '55530191')
+  assert.equal(citePmid(kept, '可能有小幅下降'), '55530191')
+  assert.notEqual(citePmid(kept, '后来新增多项大型随机对照试验'), '30415629')
+  assert.notEqual(citePmid(kept, '后来新增多项大型随机对照试验'), '24414552')
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '最初曾提示'), '24414552')
+  assert.equal(kept.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '55530192'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
