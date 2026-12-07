@@ -1688,6 +1688,110 @@ test('later added large trials and a weak cancer-death signal are not left on on
   assert.equal(kept.references.some((item) => item.pmid === '55530192'), false)
 })
 
+test('a changed conclusion after large trials and a small leftover signal are not left on one trial', () => {
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '38896587',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530202',
+    title: 'Vitamin D and cardiovascular disease in adults: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530201',
+    title: 'Vitamin D supplementation and mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2022 Mar',
+  })
+  const banned = /很小的获益信号|不足以改变总体结论|更新方向|很小的下降信号|效应量有限|随着 VITAL 等大型随机试验加入|结论已经改变|全因死亡获益不再成立/
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 100).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const body = [
+    '癌症死亡方向有一个很小的获益信号，但不足以改变总体结论。',
+    'VITAL 研究把 25000 多名男性和女性随机分到维生素 D 组 [来源1]。',
+    '| 癌症死亡 | 更新方向 | 维生素 D3 似乎有很小的下降信号，效应量有限 |',
+    '2014 年 Cochrane 曾提示可能延长寿命 [来源2]，随着 VITAL 等大型随机试验加入，结论已经改变：全因死亡获益不再成立 [来源1]。',
+  ].join('\n')
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(audited.body, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /25000\s*多名/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.match(audited.body, /曾提示可能延长寿命/)
+  assert.equal(citePmid(audited, '曾提示可能延长寿命'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530202'), false)
+
+  const swapped = auditConsultAnswer({
+    question: Q4,
+    body: [
+      'VITAL 试验没有降低主要心血管事件 [来源1]。',
+      '| 维生素 D3 似乎有很小的下降信号，效应量有限 | 更新方向 |',
+    ].join('\n'),
+    candidates: [vital, cochrane, editorial, narrative],
+  })
+  assert.doesNotMatch(swapped.body, /很小的下降信号|效应量有限|更新方向/)
+  assert.match(swapped.body, /没有可核对的对应文献/)
+  assert.equal(swapped.references.some((item) => item.pmid === '24414552'), false)
+  assert.equal(swapped.references.some((item) => item.pmid === '38896587'), false)
+
+  const cutoff = auditConsultAnswer({
+    question: Q4,
+    body: [
+      '## Cochrane 系统评价的变化',
+      '2014 年 Cochrane 曾提示可能延长寿命 [来源2]，随着大型随机试验加入 [来源1]',
+    ].join('\n'),
+    candidates: [vital, cochrane, narrative],
+  })
+  assert.doesNotMatch(cutoff.body, /随着大型随机试验加入/)
+  assert.match(cutoff.body, /没有可核对的对应文献/)
+  assert.match(cutoff.body, /曾提示可能延长寿命/)
+  assert.equal(citePmid(cutoff, '曾提示可能延长寿命'), '24414552')
+  assert.equal(cutoff.references.some((item) => item.pmid === '30415629'), false)
+  assert.equal(cutoff.references.some((item) => item.pmid === '55530202'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [vital, cochrane, editorial, narrative, laterMeta],
+  })
+  for (const snippet of ['很小的获益信号', '很小的下降信号', '随着 VITAL 等大型随机试验加入']) {
+    assert.equal(citePmid(kept, snippet), '55530201', snippet)
+  }
+  assert.notEqual(citePmid(kept, '随着 VITAL 等大型随机试验加入'), '30415629')
+  assert.notEqual(citePmid(kept, '随着 VITAL 等大型随机试验加入'), '24414552')
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '曾提示可能延长寿命'), '24414552')
+  assert.equal(kept.references.some((item) => item.pmid === '38896587'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '55530202'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {

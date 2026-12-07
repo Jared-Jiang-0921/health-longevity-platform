@@ -31,6 +31,7 @@
  *   「后来新增多项大型随机对照试验后」即使后面没有写出结论，以及
  *   「可能有小幅下降，但效果很小，证据还不够硬」，也算后来的发现。
  *   小节标题写「变化」或「更新轨迹」时，后面的后来试验分句同样算。
+ *   「随着大型试验加入，结论已经改变」「更新方向」和「很小的获益或下降信号」，也算后来的发现。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
@@ -707,6 +708,7 @@ function limitTail(line) {
     && !namedStudies(part).length
     && !isMethodOrTrialResult(stripLimitWords(part))
     && !isFindingClause(part)
+    && !/不足以改变|效应量有限|证据还不够|结论已经改变|获益不再成立|很小的/.test(part)
   ))
   return tails.join('，')
 }
@@ -776,7 +778,16 @@ function isAfterNewTrialsClaim(line) {
   if (/(?:加入|加上|并入|纳入)[^。\n|，,；;]{0,30}(?:大型试验|大型随机)/.test(bare)) return true
   if (/(?:纳入|加入|并入)[^。\n|，,；;]{0,24}(?:VITAL|大型研究|这些大型)/i.test(bare)) return true
   if (isLaterAddedLargeTrials(bare)) return true
+  if (isConclusionChangedAfterTrials(bare)) return true
   return /(?:after|following)\s+(?:these|those|the)\s+(?:new\s+)?(?:trials?|studies|rcts?)/i.test(bare)
+}
+
+function isConclusionChangedAfterTrials(line) {
+  const bare = stripCites(line)
+  if (/(?:随着|在)[^。\n|，,；;]{0,40}(?:VITAL|大型随机试验|大型试验|大型研究)[^。\n|，,；;]{0,16}加入/i.test(bare)) return true
+  if (/大型(?:随机)?试验加入/.test(bare) && /结论/.test(bare)) return true
+  if (/结论已经改变|结论已改变|结论发生了改变/.test(bare)) return true
+  return /(?:全因|总)死亡获益不再成立|获益不再成立/.test(bare)
 }
 
 function isLaterAddedLargeTrials(line) {
@@ -846,6 +857,15 @@ function isResidualWeakBenefit(line) {
   return /癌症死亡|死于癌症/.test(bare) && /小幅下降|效果很小/.test(bare) && /下降|降低/.test(bare)
 }
 
+function isResidualSmallSignal(line) {
+  const bare = stripCites(line)
+  if (!bare || isHistoricalReviewOwnFinding(bare)) return false
+  if (/很小的(?:获益|下降|受益|好处)?信号/.test(bare)) return true
+  if (/不足以改变总体结论/.test(bare) && /信号|获益|下降|癌症/.test(bare)) return true
+  if (/效应量有限/.test(bare) && /信号|下降|获益/.test(bare)) return true
+  return /更新方向/.test(bare) && /信号|下降|获益|癌症死亡/.test(bare)
+}
+
 function isUpdateSectionHeading(line) {
   const bare = stripCites(String(line || '')).replace(/^#{1,6}\s*/, '').replace(/\*\*/g, '').trim()
   if (!bare || bare.length > 40 || /[。！？]/.test(bare)) return false
@@ -878,6 +898,7 @@ function cellHasUpdatedMetaLanguage(cell) {
   if (isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return true
   if (/更新后的\s*(?:荟萃分析|汇总分析|系统评价|系统综述|荟萃|汇总)|更新分析|更新后的分析|大型更新后|更新后/.test(bare)) return true
   if (isFollowupMetaLabel(bare)) return true
+  if (/更新方向/.test(bare) || isResidualSmallSignal(bare)) return true
   if (isUpdatedMetaResultClaim(bare)) return true
   if (new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n]{0,32}(?:${SYNTHESIS_NOUN})`, 'i').test(bare)) return true
   return new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n]{0,24}(?:${LATER_SYNTHESIS})`, 'i').test(bare)
@@ -932,6 +953,8 @@ function isLaterSynthesisClaim(line) {
     || isSmallCancerDeathBenefit(bare)
     || isLaterAddedLargeTrials(bare)
     || isResidualWeakBenefit(bare)
+    || isResidualSmallSignal(bare)
+    || isConclusionChangedAfterTrials(bare)
     || isSplitLaterSynthesisRow(line)
 }
 
@@ -946,6 +969,8 @@ function isSynthesisClaim(line) {
   if (isFollowupMetaLabel(bare) && /下降|降低|不再有统计|很小获益|获益很小|总死亡率|全因死亡率|癌症死亡/.test(bare)) return true
   if (isUpdateEvidenceWeakened(bare) || isAfterTrialsSignificanceLoss(bare) || isSmallCancerDeathBenefit(bare)) return true
   if (isLaterAddedLargeTrials(bare) || isResidualWeakBenefit(bare)) return true
+  if (isResidualSmallSignal(bare) || isConclusionChangedAfterTrials(bare)) return true
+  if (/cochrane/i.test(bare) && /曾提示|曾报告/.test(bare) && !isConclusionChangedAfterTrials(bare) && !isLaterAddedLargeTrials(bare) && !isAfterNewTrialsClaim(bare)) return true
   if (isAfterNewTrialsClaim(bare) && isWeakenedConclusion(bare)) return true
   const nounThenResult = new RegExp(`(?:${SYNTHESIS_NOUN})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_RESULT})`, 'i')
   const laterThenResult = new RegExp(`(?:${LATER_SYNTHESIS})[^。\\n|，,；;]{0,24}(?:${SYNTHESIS_NOUN}|reviews?)[^。\\n|，,；;]{0,32}(?:${SYNTHESIS_RESULT}|信号|下降|降低|升高|增加|减少|改善|signal|reduc|increas)`, 'i')
@@ -1036,6 +1061,8 @@ function claimWantsUpdatedAnalysis(line, ctx) {
     || isSmallCancerDeathBenefit(bare)
     || isLaterAddedLargeTrials(bare)
     || isResidualWeakBenefit(bare)
+    || isResidualSmallSignal(bare)
+    || isConclusionChangedAfterTrials(bare)
     || (Boolean(ctx?.updateSection) && isHeadingScopedLaterClause(bare))
 }
 
@@ -1118,6 +1145,10 @@ function rewriteMixedClauses(line, ctx) {
       continue
     }
     if (prev && (prev.later || prev.synthesis) && /^(?:但|不过|然而)?(?:效果|效应|幅度)(?:很|较)?小/.test(stripCites(item.text))) {
+      prev.items.push(item)
+      continue
+    }
+    if (prev && prev.later && /不足以改变|效应量有限|证据还不够|结论已经改变|结论已改变|获益不再成立/.test(stripCites(item.text))) {
       prev.items.push(item)
       continue
     }
