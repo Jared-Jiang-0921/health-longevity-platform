@@ -27,6 +27,8 @@
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  *   题干问成年人时，只研究儿童或青少年的文献不算同题，不能进参考文献，也不能支撑后来的荟萃。
+ *   题干问健康成年人补充维生素 D 以降低心血管或癌症风险时，非透析慢性肾病人群，
+ *   以及初诊 2 型糖尿病中的维生素 D 代谢物观察研究，也不算同题。成人补充试验和成人死亡综述仍可留下。
  */
 
 import { lookupPmidRecords } from './consultCitationVerify.js'
@@ -425,8 +427,31 @@ function populationMismatch(record, question) {
   return !tAdult
 }
 
+function healthyAdultVitaminDSupplementQuestion(question) {
+  const q = String(question || '')
+  return /健康\s*成年人|健康\s*成人|healthy\s+adults/i.test(q)
+    && /补充|supplement(?:ation|s)?/i.test(q)
+    && /维生素\s*D|vitamin\s*d/i.test(q)
+    && /心血管|癌症|cancer|cardiovascular/i.test(q)
+}
+
+function diseasePopulationMismatch(record, question) {
+  if (!healthyAdultVitaminDSupplementQuestion(question)) return false
+  const title = `${record?.title || ''} ${record?.journal || ''}`
+  if (/chronic\s+kidney|\bckd\b|not\s+requiring\s+dialysis|\bdialysis\b|肾(?:脏)?病|透析|慢性肾病/i.test(title)) {
+    return true
+  }
+  if (/newly\s+diagnosed[\s\S]{0,80}type\s*2\s+diabetes|type\s*2\s+diabetes[\s\S]{0,80}newly\s+diagnosed|初诊[\s\S]{0,16}(?:2\s*型)?糖尿病|新诊断[\s\S]{0,16}(?:2\s*型)?糖尿病/i.test(title)) {
+    return true
+  }
+  const diabetesPop = /type\s*2\s+diabetes|\bt2d\b|2\s*型糖尿病|糖尿病/i.test(title)
+  const metaboliteObs = /metabolites?|prospective\s+study|observational|队列研究|观察性/i.test(title)
+  const supplementationTrial = /supplement(?:ation|s)?|randomized|randomised|随机|补充/i.test(title)
+  return diabetesPop && metaboliteObs && !supplementationTrial
+}
+
 function relevance(record, question) {
-  if (populationMismatch(record, question)) return 'no'
+  if (populationMismatch(record, question) || diseasePopulationMismatch(record, question)) return 'no'
   const blob = `${record.title || ''} ${record.journal || ''}`
   const keys = questionEntityKeys(question)
   if (keys.length) return keys.some((key) => entityHit(blob, key)) ? 'yes' : 'no'
