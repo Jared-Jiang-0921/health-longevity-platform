@@ -1404,6 +1404,76 @@ test('diabetes-incidence papers stay out of references and a NEJM row is not lef
   assert.match(audited.body, /没有可核对的出处/)
 })
 
+test('a fish-oil result is not left on the vitamin D primary', () => {
+  const dhealth = paper({
+    pmid: '37380191',
+    title: 'Vitamin D supplementation and major cardiovascular events: D-Health randomised controlled trial',
+    journal: 'BMJ',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2023 Jun 28',
+  })
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    journal: 'N Engl J Med',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const omega = paper({
+    pmid: '30415637',
+    title: 'Marine n-3 Fatty Acids and Prevention of Cardiovascular Disease and Cancer',
+    journal: 'N Engl J Med',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const fishOutcome = /鱼油均未|和鱼油均|与鱼油均|鱼油都不能|鱼油未预防|更新后的证据方向/
+  const citeOnLine = (audited, snippet) => {
+    const line = audited.body.split('\n').find((item) => item.includes(snippet))
+    assert.ok(line, snippet)
+    const n = Number(line.match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const row = [
+    '| 试验/证据 | 设计 | 主要结论 |',
+    '| --- | --- | --- |',
+    '| VITAL，2019 | 25,000 多名成年人随机分至维生素D、鱼油、两者、安慰剂 | 维生素D和鱼油均未预防主要心血管事件或癌症，也未降低过早死亡。 | [来源2] |',
+    '| D-Health，2023 | 大型随机对照试验，聚焦维生素D与主要心血管事件 | 作为后续大型试验之一，更新后的证据方向仍是未显示明确心血管预防获益。 | [来源1] |',
+  ].join('\n')
+  const onlyVitamin = auditConsultAnswer({
+    question: Q4,
+    body: row,
+    candidates: [dhealth, vital],
+  })
+  assert.doesNotMatch(onlyVitamin.body, fishOutcome)
+  assert.match(onlyVitamin.body, /维生素D未预防主要心血管事件或癌症/)
+  assert.match(onlyVitamin.body, /未显示明确心血管预防获益/)
+  assert.equal(citeOnLine(onlyVitamin, '25,000'), '30415629')
+  assert.equal(citeOnLine(onlyVitamin, '维生素D未预防'), '30415629')
+  assert.equal(citeOnLine(onlyVitamin, '未显示明确心血管预防获益'), '37380191')
+  assert.equal(onlyVitamin.references.some((item) => item.pmid === '30415637'), false)
+  assert.match(onlyVitamin.body, /随机分至维生素D、鱼油/)
+
+  const fishOnly = auditConsultAnswer({
+    question: Q4,
+    body: '鱼油未预防主要心血管事件或癌症 [来源2]。\nVITAL 试验里维生素 D 未预防主要心血管事件 [来源2]。',
+    candidates: [dhealth, vital],
+  })
+  assert.doesNotMatch(fishOnly.body, /鱼油未预防/)
+  assert.match(fishOnly.body, /没有可核对的原始论文/)
+  assert.equal(citeOnLine(fishOnly, '维生素 D 未预防'), '30415629')
+
+  const withOmega = auditConsultAnswer({
+    question: Q4,
+    body: row,
+    candidates: [dhealth, vital, omega],
+  })
+  assert.match(withOmega.body, /鱼油未预防主要心血管事件或癌症/)
+  assert.equal(citeOnLine(withOmega, '维生素D未预防'), '30415629')
+  assert.equal(citeOnLine(withOmega, '鱼油未预防'), '30415637')
+  assert.notEqual(citeOnLine(withOmega, '鱼油未预防'), '30415629')
+  assert.equal(citeOnLine(withOmega, '未显示明确心血管预防获益'), '37380191')
+})
+
 test('post-2019 update wording and a later trial count are not left on one trial or the 2014 review', () => {
   const vital = paper({
     pmid: '30415629',
