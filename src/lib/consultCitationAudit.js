@@ -32,6 +32,9 @@
  *   「可能有小幅下降，但效果很小，证据还不够硬」，也算后来的发现。
  *   小节标题写「变化」或「更新轨迹」时，后面的后来试验分句同样算。
  *   「随着大型试验加入，结论已经改变」「更新方向」和「很小的获益或下降信号」，也算后来的发现。
+ *   「唯一还留着的口子」「还留着的口子」，以及「可能小幅降低癌症死亡风险，但效应小」，
+ *   同样算残余的癌症死亡弱信号。没有晚于已引用原始研究的系统综述或荟萃时改写整句。
+ *   只在相关阅读里、且早于这个下限的 Cochrane，不能当作后来的证据。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
@@ -803,6 +806,9 @@ function markerRecords(line, byIndex) {
 
 function limitTail(line) {
   if (/\|/.test(line)) return ''
+  const residualCancer = /留着的口子/.test(stripCites(line))
+    || isSmallCancerDeathBenefit(line)
+    || isResidualWeakBenefit(line)
   const tails = line.split(/[，,；;]/).map((part) => part.replace(CITE_RE, '').trim()).filter((part) => (
     part.length >= 4
     && isLimitLine(part)
@@ -811,6 +817,7 @@ function limitTail(line) {
     && !isMethodOrTrialResult(stripLimitWords(part))
     && !isFindingClause(part)
     && !/不足以改变|效应量有限|证据还不够|结论已经改变|获益不再成立|很小的/.test(part)
+    && !(residualCancer && /不能等同|不能直接等同/.test(part))
   ))
   return tails.join('，')
 }
@@ -922,6 +929,7 @@ function isPostYearLargeSampleUpdate(line) {
 
 function isLeftoverUpdateSignal(line) {
   const bare = stripCites(line)
+  if (/留着的口子/.test(bare)) return true
   return /(?:目前|唯一)?(?:还保留|还留下)的(?:一点|一个)?信号/.test(bare)
     && /降低|下降|死亡|癌症|获益|风险/.test(bare)
 }
@@ -932,16 +940,22 @@ function isUpdateEvidenceWeakened(line) {
 
 function isHistoricalReviewOwnFinding(line) {
   const bare = stripCites(line)
-  if (/更新后|纳入[^。\n]{0,24}(?:VITAL|大型)|还留下的|还保留的/i.test(bare)) return false
+  if (/更新后|纳入[^。\n]{0,24}(?:VITAL|大型)|还留下的|还保留的|还留着的/i.test(bare)) return false
   return /(?:早期|(?:19|20)\d{2}\s*年).{0,24}(?:Cochrane|荟萃|系统评价|系统综述)/i.test(bare)
     || /(?:Cochrane|荟萃分析|系统评价)曾提示/i.test(bare)
 }
 
+function isDirectlyNegatedCancerDeathBenefit(line) {
+  const bare = stripCites(line)
+  if (!/癌症死亡|死于癌症/.test(bare)) return false
+  return /(?:没有|未能|并不能|不能|不支持|并未|未显示|未发现|未见|无显著|没有看到)[^。\n|，,；;]{0,16}(?:小幅)?(?:降低|下降)/.test(bare)
+}
+
 function isSmallCancerDeathBenefit(line) {
   const bare = stripCites(line)
-  if (isHistoricalReviewOwnFinding(bare)) return false
-  return /维生素\s*D\s*3[^。\n]{0,40}(?:似乎|可能)[^。\n]{0,24}降低(?:死于癌症|癌症死亡)/.test(bare)
-    && /效果很小|效果较小|很小/.test(bare)
+  if (isHistoricalReviewOwnFinding(bare) || isDirectlyNegatedCancerDeathBenefit(bare)) return false
+  return /维生素\s*D\s*[3₃][^。\n]{0,40}(?:似乎|可能)[^。\n]{0,24}降低(?:死于癌症|癌症死亡)/.test(bare)
+    && /效果很小|效果较小|效应(?:很|较)?小(?!于)|很小|小幅/.test(bare)
 }
 
 function isAfterTrialsSignificanceLoss(line) {
@@ -952,16 +966,19 @@ function isAfterTrialsSignificanceLoss(line) {
 
 function isResidualWeakBenefit(line) {
   const bare = stripCites(line)
-  if (!bare || isHistoricalReviewOwnFinding(bare)) return false
+  if (!bare || isHistoricalReviewOwnFinding(bare) || isDirectlyNegatedCancerDeathBenefit(bare)) return false
   const small = /小幅下降|小幅降低|效果很小|效果较小|幅度很小/.test(bare)
   const weak = /证据还不够硬|证据不够硬|还不够硬|证据不够坚实|证据不足/.test(bare)
   if (small && weak) return true
-  return /癌症死亡|死于癌症/.test(bare) && /小幅下降|效果很小/.test(bare) && /下降|降低/.test(bare)
+  return /癌症死亡|死于癌症/.test(bare)
+    && /小幅下降|小幅降低|效果很小|效果较小|效应(?:很|较)?小(?!于)|幅度很小/.test(bare)
+    && /下降|降低/.test(bare)
 }
 
 function isResidualSmallSignal(line) {
   const bare = stripCites(line)
   if (!bare || isHistoricalReviewOwnFinding(bare)) return false
+  if (/留着的口子/.test(bare)) return true
   if (/很小的(?:获益|下降|受益|好处)?信号/.test(bare)) return true
   if (/不足以改变总体结论/.test(bare) && /信号|获益|下降|癌症/.test(bare)) return true
   if (/效应量有限/.test(bare) && /信号|下降|获益/.test(bare)) return true
@@ -1046,6 +1063,7 @@ function isNamedTrialOwnEndpoint(line) {
   if (!lineNamesDHealth(bare) && !lineNamesNejm(bare)) return false
   if (/综述|荟萃|meta-?\s*analysis|systematic\s+review|结论已经改变|结论已改变|更新后|更新方向/i.test(bare)) return false
   if (isConclusionChangedAfterTrials(bare) || isResidualSmallSignal(bare) || isResidualWeakBenefit(bare)) return false
+  if (isSmallCancerDeathBenefit(bare) || isLeftoverUpdateSignal(bare)) return false
   if (isLaterAddedLargeTrials(bare) || isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return false
   return /终点|心血管|癌症|事件|死亡|下降|降低|未观察|没有看到/.test(bare)
 }
@@ -1263,6 +1281,13 @@ function rewriteMixedClauses(line, ctx) {
     if (prev && prev.later && /不足以改变|效应量有限|证据还不够|结论已经改变|结论已改变|获益不再成立/.test(stripCites(item.text))) {
       prev.items.push(item)
       continue
+    }
+    if (prev && prev.later && /不能等同|不能直接等同/.test(stripCites(item.text))) {
+      const prevText = prev.items.map((entry) => entry.text).join('')
+      if (/留着的口子/.test(stripCites(prevText)) || isSmallCancerDeathBenefit(prevText) || isResidualWeakBenefit(prevText) || isResidualSmallSignal(prevText)) {
+        prev.items.push(item)
+        continue
+      }
     }
     if (prev && prev.later && !prev.synthesis && item.text.trim() && isSynthesisClaim(item.text)) {
       prev.items.push(item)
