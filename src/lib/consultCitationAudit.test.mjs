@@ -1315,6 +1315,95 @@ test('CKD and newly diagnosed diabetes vitamin D papers stay out of references f
   assert.equal(audited.references.some((item) => item.pmid === '55530141'), true)
 })
 
+test('diabetes-incidence papers stay out of references and a NEJM row is not left on D-Health', () => {
+  const dhealth = paper({
+    pmid: '37380191',
+    title: 'Vitamin D supplementation and major cardiovascular events: D-Health randomised controlled trial',
+    journal: 'BMJ',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2023 Jun 28',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const diabetesIncidence = paper({
+    pmid: '40199888',
+    title: 'Vitamin D supplementation vs. placebo and incident type 2 diabetes in an ancillary study of the randomized Vitamin D and Omega-3 Trial',
+    journal: 'Nat Commun',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2025 Apr 8',
+  })
+  const diabetesMeta = paper({
+    pmid: '55530221',
+    title: 'Vitamin D supplementation and incident type 2 diabetes: a meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Systematic Review', 'Journal Article'],
+    pubdate: '2024 Jan',
+  })
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const fracture = paper({
+    pmid: '24729336',
+    title: 'Vitamin D and vitamin D analogues for preventing fractures in post-menopausal women and older men',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Apr 14',
+    kind: 'cochrane',
+  })
+  const ckd = paper({
+    pmid: '19821446',
+    title: 'Vitamin D compounds for people with chronic kidney disease not requiring dialysis',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2009 Oct 7',
+    kind: 'cochrane',
+  })
+  const diabetesObs = paper({
+    pmid: '42751891',
+    title: 'Vitamin D metabolites, genetic variants, and risk of cardiovascular diseases among individuals with newly diagnosed type 2 diabetes: a prospective study',
+    publicationTypes: ['Journal Article'],
+    pubdate: '2026 Oct 5',
+  })
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const n = Number(audited.body.slice(at, at + snippet.length + 80).match(/\[来源(\d+)\]/)[1])
+    return audited.references[n - 1].pmid
+  }
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body: [
+      '从目前最有力的大型随机对照证据看，健康成年人为了降低心血管疾病或癌症风险而常规补充维生素 D，没有被证实有效 [来源1]。',
+      '| 证据 | 研究类型 | 对心血管/癌症预防的结论 |',
+      '| --- | --- | --- |',
+      '| D-Health 大型随机对照试验 | 补充维生素 D 未观察到主要心血管事件风险下降 | [来源1] |',
+      '| NEJM 发表的大型随机对照试验 | 未观察到癌症或主要心血管事件风险显著下降 | [来源1] |',
+      '| Cochrane 系统评价 | 较早证据曾提示维生素 D3 可能与全因死亡率小幅下降有关，但这不能直接等同于预防心血管事件或癌症 | [来源2] |',
+      '后来的 D-Health 等大型随机试验则更直接地看了心血管事件、癌症等硬终点 [来源3]，结果没有看到补充维生素 D 带来明确预防获益 [来源1][来源4]。',
+      '一项附属分析把主终点放在 2 型糖尿病发病 [来源3]。',
+      '预防骨折是单独议题 [来源5]。',
+    ].join('\n'),
+    candidates: [dhealth, cochrane, diabetesIncidence, vital, fracture, ckd, diabetesObs, diabetesMeta],
+  })
+  for (const pmid of ['40199888', '55530221', '19821446', '42751891']) {
+    assert.equal(audited.references.some((item) => item.pmid === pmid), false, pmid)
+    assert.equal(audited.relatedReading.some((item) => item.pmid === pmid), false, pmid)
+  }
+  assert.equal(citePmid(audited, '未观察到主要心血管事件风险下降'), '37380191')
+  assert.equal(citePmid(audited, '未观察到癌症或主要心血管事件风险显著下降'), '30415629')
+  assert.equal(citePmid(audited, '硬终点'), '37380191')
+  assert.equal(citePmid(audited, '曾提示'), '24414552')
+  assert.equal(citePmid(audited, '预防骨折是单独议题'), '24729336')
+  assert.equal(audited.references.some((item) => item.pmid === '30415629'), true)
+  assert.doesNotMatch(audited.body, /2\s*型糖尿病发病|40199888|55530221/)
+  assert.match(audited.body, /没有可核对的出处/)
+})
+
 test('post-2019 update wording and a later trial count are not left on one trial or the 2014 review', () => {
   const vital = paper({
     pmid: '30415629',
