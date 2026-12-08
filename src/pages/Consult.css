@@ -426,6 +426,13 @@
   flex: 1 1 16rem;
 }
 
+.consult-profile-optin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
 .consult-profile-banner a {
   color: var(--color-link);
   white-space: nowrap;

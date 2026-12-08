@@ -33,7 +33,9 @@ const COPY = {
     needLogin: '请先登录后使用咨询。',
     login: '登录',
     authLoading: '正在验证会员身份，请稍候…',
-    profileLoading: '正在读取健康问卷与评估摘要，随后即可提问。',
+    profileLoading: '正在读取健康问卷与评估摘要。',
+    profileOptIn: '结合健康问卷',
+    profileOff: '默认不使用健康问卷。打开开关，或在问题里明确要求结合个人情况时才会读取。',
     handoffReady: '已把你在上一页写下的问题填入输入框。请核对后再发送。回答仅供参考，不能替代医生诊断、治疗或处方。',
     handoffPreview: '待核对的问题',
     unavailable: '历史会话暂时无法加载。你仍可以开始新的咨询。',
@@ -175,7 +177,9 @@ const COPY = {
     needLogin: 'Please sign in to use consultation.',
     login: 'Login',
     authLoading: 'Verifying membership…',
-    profileLoading: 'Loading your questionnaire and assessment summary. You can ask in a moment.',
+    profileLoading: 'Loading your questionnaire and assessment summary.',
+    profileOptIn: 'Use my questionnaire',
+    profileOff: 'The questionnaire stays off unless you turn this on, or you explicitly ask about your own situation.',
     handoffReady: 'Your question from the previous page is in the box. Review it before sending. Answers are for reference only and do not replace a physician’s diagnosis, treatment, or prescriptions.',
     handoffPreview: 'Question to review',
     unavailable: 'Previous chats could not be loaded. You can still start a new consultation.',
@@ -332,7 +336,8 @@ export default function Consult() {
   const t = COPY[lang] || COPY.zh
   const disclaimer = DISCLAIMER[lang] || DISCLAIMER.zh
   const [profile, setProfile] = useState(null)
-  const [profileStatus, setProfileStatus] = useState('loading')
+  const [profileStatus, setProfileStatus] = useState('off')
+  const [useHealthProfile, setUseHealthProfile] = useState(false)
   const [sessions, setSessions] = useState([])
   const [sessionsStatus, setSessionsStatus] = useState('loading')
   const [clearing, setClearing] = useState(false)
@@ -382,9 +387,9 @@ export default function Consult() {
   }
 
   useEffect(() => {
-    if (!token) {
+    if (!token || !useHealthProfile) {
       setProfile(null)
-      setProfileStatus('missing')
+      setProfileStatus('off')
       return
     }
     let cancelled = false
@@ -397,7 +402,7 @@ export default function Consult() {
     return () => {
       cancelled = true
     }
-  }, [token])
+  }, [token, useHealthProfile])
 
   useEffect(() => {
     if (!token || !allowed) return
@@ -761,18 +766,27 @@ export default function Consult() {
                 className={`consult-profile-banner ${profileStatus === 'ready' ? 'is-ready' : 'is-missing'}`}
                 role="status"
               >
+                <label className="consult-profile-optin">
+                  <input
+                    type="checkbox"
+                    checked={useHealthProfile}
+                    onChange={(event) => setUseHealthProfile(event.target.checked)}
+                  />
+                  <span>{t.profileOptIn}</span>
+                </label>
                 <p>
-                  {profileStatus === 'loading' ? t.profileLoading
+                  {!useHealthProfile ? t.profileOff
                     : profileStatus === 'ready' ? t.profileReady
                       : profileStatus === 'error' ? t.profileError
-                        : t.profileMissing}
+                        : profileStatus === 'missing' ? t.profileMissing
+                          : t.profileLoading}
                 </p>
-                {profileStatus === 'loading' ? null : (
+                {!useHealthProfile || profileStatus === 'loading' ? null : (
                   <Link to="/health-questionnaire">
                     {profileStatus === 'ready' ? t.profileUpdate : t.profileFill}
                   </Link>
                 )}
-                {entry === 'tcm' || profileStatus === 'loading' ? null : assessAllowed ? (
+                {entry === 'tcm' || (useHealthProfile && profileStatus === 'loading') ? null : assessAllowed ? (
                   <>
                     <Link to="/solutions/risk">{t.profileRisk}</Link>
                     <Link to="/solutions/aging">{t.profileAging}</Link>
@@ -799,18 +813,7 @@ export default function Consult() {
                   ) : null}
                 </aside>
               ) : null}
-              {profileStatus === 'loading' ? (
-                <div className="consult-boot" role="status">
-                  <p>{t.profileLoading}</p>
-                  {queryFromUrl || draftSeed ? (
-                    <p className="consult-boot-q">
-                      <span>{t.handoffPreview}</span>
-                      {queryFromUrl || draftSeed}
-                    </p>
-                  ) : null}
-                </div>
-              ) : (
-                <ChatWindow
+              <ChatWindow
                   key={`chat-${entry}-${chatNonce}`}
                   token={token}
                   lang={lang}
@@ -818,7 +821,8 @@ export default function Consult() {
                   onSelectEntry={entry === 'tcm' ? undefined : setEntry}
                   initialDraft={composerSeed}
                   copy={chatCopy}
-                  profile={profile}
+                  profile={useHealthProfile ? profile : null}
+                  useHealthProfile={useHealthProfile}
                   sessionId={sessionId || null}
                   onSessionChange={onSessionChange}
                   onSessionTouched={() => {
@@ -831,7 +835,6 @@ export default function Consult() {
                   unlimitedUploads={uploadPolicy.unlimitedImages}
                   unlimitedUploadBytes={uploadPolicy.unlimitedImageBytes}
                 />
-              )}
             </>
           )}
         </main>

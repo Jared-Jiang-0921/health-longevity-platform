@@ -10,6 +10,7 @@ import { createToken, getUserById, verifyPassword, verifyToken } from '../../lib
 import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
 import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
+import { loadProfessionalConsultBody } from '../../lib/consultProfileGate.js'
 import { recordConsultAudit } from '../../src/lib/consultEvalRecord.js'
 
 const HOST = process.env.MCP_HOST || '127.0.0.1'
@@ -527,9 +528,10 @@ async function askConsult(token, args) {
   if (question.length > 4000) {
     return { isError: true, text: '问题请控制在 4000 字以内。' }
   }
-  const lang = ['zh', 'en'].includes(args?.lang) ? args.lang : 'zh'
-  const sessionId = String(args?.session_id || '').trim().slice(0, 80)
-  const profile = await fetchProfile(token)
+  const chatBody = await loadProfessionalConsultBody({
+    args,
+    loadProfile: () => fetchProfile(token),
+  })
   const res = await fetch(`${CONSULT_UPSTREAM}/api/ai/chat`, {
     method: 'POST',
     headers: {
@@ -537,15 +539,7 @@ async function askConsult(token, args) {
       Authorization: `Bearer ${token}`,
       Accept: 'text/event-stream',
     },
-    body: JSON.stringify({
-      message: question,
-      lang,
-      sessionId: sessionId || undefined,
-      usePubmed: Boolean(args?.use_pubmed),
-      useCochrane: Boolean(args?.use_cochrane),
-      useEuropePmc: Boolean(args?.use_europe_pmc),
-      profile,
-    }),
+    body: JSON.stringify(chatBody),
     signal: AbortSignal.timeout(180000),
   })
   if (!res.ok || !res.body) {
@@ -563,7 +557,7 @@ async function askConsult(token, args) {
   let buffer = ''
   let eventName = 'message'
   let text = ''
-  let foundSession = sessionId
+  let foundSession = chatBody.sessionId || ''
   let meta = {}
   let blocked = ''
   let error = ''
@@ -605,10 +599,10 @@ async function askConsult(token, args) {
   if (!text) return { isError: true, text: '咨询没有返回内容，请再试一次。' }
   const clipped = text.slice(0, 12000)
   const candidates = candidatesFromMeta(meta)
-  const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang })
+  const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang: chatBody.lang })
   const retrievalError = meta?.rag?.error == null ? '' : String(meta.rag.error)
   recordConsultAudit({ audit: audited.audit, retrievalError })
-  const visible = formatAuditedConsultText(audited, lang, { retrievalError })
+  const visible = formatAuditedConsultText(audited, chatBody.lang, { retrievalError })
   const parts = [
     visible,
     foundSession ? `session_id: ${foundSession}` : '',
@@ -619,7 +613,7 @@ async function askConsult(token, args) {
 
 const TOOL = {
   name: 'ask_professional_consult',
-  description: '向长健星图的专业健康长寿咨询提问。知识库覆盖基础医学、临床医学、功能医学和长寿学，可按需检索 PubMed、Cochrane、欧洲 PMC。仅高级会员可用。回答只供健康教育参考，不构成诊断、治疗或处方；急症应建议就医。接着问时传入上一轮返回的 session_id。',
+  description: '向长健星图的专业健康长寿咨询提问。知识库覆盖基础医学、临床医学、功能医学和长寿学，可按需检索 PubMed、Cochrane、欧洲 PMC。仅高级会员可用。回答只供健康教育参考，不构成诊断、治疗或处方；急症应建议就医。接着问时传入上一轮返回的 session_id。默认不使用健康问卷；只有你明确要求结合个人档案，或把该参数设为 true 时才注入。',
   inputSchema: {
     type: 'object',
     additionalProperties: false,
@@ -630,6 +624,10 @@ const TOOL = {
       use_cochrane: { type: 'boolean', description: '是否检索 Cochrane' },
       use_europe_pmc: { type: 'boolean', description: '是否检索欧洲 PMC' },
       session_id: { type: 'string', description: '上一轮返回的 session_id，用于接着问' },
+      use_health_profile: {
+        type: 'boolean',
+        description: '是否注入健康问卷。默认 false。只有明确要求结合个人档案时才设为 true。',
+      },
     },
     required: ['question'],
   },
