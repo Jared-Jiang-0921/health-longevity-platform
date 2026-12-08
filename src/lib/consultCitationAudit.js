@@ -37,7 +37,9 @@
  * - 跑题检索不进「参考文献」；用得上但正文没引用的，最多 3 条放进「相关阅读」。
  *   题干问成年人时，只研究儿童或青少年的文献不算同题，不能进参考文献，也不能支撑后来的荟萃。
  *   题干问健康成年人补充维生素 D 以降低心血管或癌症风险时，非透析慢性肾病人群，
- *   以及初诊 2 型糖尿病中的维生素 D 代谢物观察研究，也不算同题。成人补充试验和成人死亡综述仍可留下。
+ *   初诊 2 型糖尿病中的维生素 D 代谢物观察研究，以及以 2 型糖尿病发病或糖尿病预防为主终点的
+ *   补充试验或荟萃（含 VITAL 糖尿病附属分析），也不算同题。成人的心血管或癌症大型试验、
+ *   成人死亡综述和骨折综述仍可留下。点名 D-Health 或 NEJM 的句子只绑到题名或期刊对得上的原始论文。
  */
 
 import { lookupPmidRecords } from './consultCitationVerify.js'
@@ -444,6 +446,10 @@ function healthyAdultVitaminDSupplementQuestion(question) {
     && /心血管|癌症|cancer|cardiovascular/i.test(q)
 }
 
+function diabetesIncidenceFocus(title) {
+  return /incident\s+(?:type\s*2\s+)?diabetes|incidence\s+of\s+(?:type\s*2\s+)?diabetes|(?:type\s*2\s+)?diabetes\s+incidence|prevention\s+of\s+(?:type\s*2\s+)?diabetes|preventing\s+(?:type\s*2\s+)?diabetes|diabetes\s+prevention|VITAL-T2D|T2D\s+ancillary|2\s*型糖尿病发病|(?:2\s*型)?糖尿病发病|预防(?:2\s*型)?糖尿病/i.test(title)
+}
+
 function diseasePopulationMismatch(record, question) {
   if (!healthyAdultVitaminDSupplementQuestion(question)) return false
   const title = `${record?.title || ''} ${record?.journal || ''}`
@@ -453,6 +459,7 @@ function diseasePopulationMismatch(record, question) {
   if (/newly\s+diagnosed[\s\S]{0,80}type\s*2\s+diabetes|type\s*2\s+diabetes[\s\S]{0,80}newly\s+diagnosed|初诊[\s\S]{0,16}(?:2\s*型)?糖尿病|新诊断[\s\S]{0,16}(?:2\s*型)?糖尿病/i.test(title)) {
     return true
   }
+  if (diabetesIncidenceFocus(title)) return true
   const diabetesPop = /type\s*2\s+diabetes|\bt2d\b|2\s*型糖尿病|糖尿病/i.test(title)
   const metaboliteObs = /metabolites?|prospective\s+study|observational|队列研究|观察性/i.test(title)
   const supplementationTrial = /supplement(?:ation|s)?|randomized|randomised|随机|补充/i.test(title)
@@ -499,6 +506,34 @@ function needsPrimary(line) {
   return /单次口服|单次人体|随机对照|随机、|双盲|安慰剂对照|HR\s*\d|风险比|万人|纳入\s*[\d,，]|老年小鼠|动物实验|动物研究|小鼠实验|小鼠里|延长[^。\n]{0,12}寿命|最大寿命|中位寿命|\d+(?:\.\d+)?\s*mg/i.test(line)
 }
 
+function lineNamesDHealth(line) {
+  return /D-Health|DHealth/i.test(line)
+}
+
+function lineNamesNejm(line) {
+  return /\bNEJM\b|N\s*Engl\s*J\s*Med|新英格兰/i.test(line)
+}
+
+function recordIsDHealth(record) {
+  return /D-Health|DHealth/i.test(`${record?.title || ''} ${record?.journal || ''}`)
+}
+
+function recordIsNejmVitaminD(record) {
+  if (record?.pmid === '30415637') return false
+  const blob = `${record?.title || ''} ${record?.journal || ''}`
+  if (/\bNEJM\b|N\s*Engl\s*J\s*Med|New England Journal/i.test(blob)) return true
+  return record?.pmid === '30415629'
+}
+
+function namedTrialConstraint(record, line) {
+  const wantsDHealth = lineNamesDHealth(line)
+  const wantsNejm = lineNamesNejm(line)
+  if (!wantsDHealth && !wantsNejm) return null
+  if (wantsDHealth && !wantsNejm) return recordIsDHealth(record)
+  if (wantsNejm && !wantsDHealth) return recordIsNejmVitaminD(record)
+  return recordIsDHealth(record) || recordIsNejmVitaminD(record)
+}
+
 function supportsPrimaryClause(record, line) {
   const title = record.title || ''
   if (/VITAL/i.test(line)) {
@@ -516,6 +551,8 @@ function supportsPrimaryClause(record, line) {
   if (/小鼠|动物实验|动物研究/.test(line) && !/mouse|mice|murine|小鼠/i.test(title)) return false
   if (/单次口服|单次人体|健康男性单次/.test(line) && !/单次|single[- ]?dose|healthy men|健康男/i.test(title)) return false
   if (/中年|middle-aged/i.test(line) && !/中年|middle-aged/i.test(title)) return false
+  const namedTrial = namedTrialConstraint(record, line)
+  if (namedTrial != null) return namedTrial && record.evidenceTypeKey === 'primary'
   if (record.evidenceTypeKey !== 'primary') return false
   const keys = questionEntityKeys(line)
   if (!keys.length) return true
@@ -631,6 +668,7 @@ function supportIsSpecific(line, record) {
   if (/VITAL|妇女健康倡议|Women's Health Initiative|\bWHI\b|\bITP\b|Interventions Testing Program|依维莫司|everolimus|单次口服|单次人体|健康男性单次/i.test(line)) {
     return true
   }
+  if ((lineNamesDHealth(line) || lineNamesNejm(line)) && namedTrialConstraint(record, line)) return true
   if (/中年|middle-aged/i.test(line) && /中年|middle-aged/i.test(record.title || '')) return true
   if (/小鼠|动物实验|动物研究/.test(line) && /mouse|mice|murine|小鼠/i.test(record.title || '')) return true
   return namedStudies(line).some((name) => titleHasName(record, name))
@@ -939,8 +977,18 @@ function isSplitLaterSynthesisRow(line) {
   return finding.some((cell) => meta.some((other) => other.index !== cell.index))
 }
 
+function isNamedTrialOwnEndpoint(line) {
+  const bare = stripCites(line)
+  if (!lineNamesDHealth(bare) && !lineNamesNejm(bare)) return false
+  if (/综述|荟萃|meta-?\s*analysis|systematic\s+review|结论已经改变|结论已改变|更新后|更新方向/i.test(bare)) return false
+  if (isConclusionChangedAfterTrials(bare) || isResidualSmallSignal(bare) || isResidualWeakBenefit(bare)) return false
+  if (isLaterAddedLargeTrials(bare) || isAfterNewTrialsClaim(bare) || isAddedTrialsClaim(bare)) return false
+  return /终点|心血管|癌症|事件|死亡|下降|降低|未观察|没有看到/.test(bare)
+}
+
 function isLaterSynthesisClaim(line) {
   const bare = stripCites(line)
+  if (isNamedTrialOwnEndpoint(bare)) return false
   return new RegExp(LATER_SYNTHESIS, 'i').test(bare)
     || isAddedTrialsClaim(bare)
     || isAfterNewTrialsClaim(bare)
@@ -1210,7 +1258,7 @@ function rewriteSentence(sentence, ctx, nested = false) {
     if (bound) return bound
     return softenStrong(line, ctx.copy)
   }
-  if (!needsPrimary(line) && /随机对照|不能预防|大型试验/.test(line)) {
+  if (!needsPrimary(line) && (/随机对照|不能预防|大型试验/.test(line) || lineNamesDHealth(line) || lineNamesNejm(line))) {
     const primary = findPrimary(line, ctx.pool, ctx.question)
     if (primary) return bind(line, [primary], false, ctx.copy)
     return stripCites(line)
@@ -1233,6 +1281,9 @@ function rewriteSentence(sentence, ctx, nested = false) {
   }
   if (!kept.length) {
     const bare = stripCites(line)
+    if (healthyAdultVitaminDSupplementQuestion(ctx.question) && diabetesIncidenceFocus(bare)) {
+      return ctx.copy.literature
+    }
     if (isUnsourcedFinding(bare)) {
       const tail = limitTail(bare)
       if (!tail || ctx.copy.literature.includes(tail)) return ctx.copy.literature
