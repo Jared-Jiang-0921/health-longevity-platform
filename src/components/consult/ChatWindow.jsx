@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
+import { fetchConsultProfile } from '../../lib/consultProfile'
+import { questionRequestsPersonalProfile } from '../../../lib/consultProfileGate.js'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
 import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
@@ -117,6 +119,7 @@ export default function ChatWindow({
   initialDraft,
   copy,
   profile,
+  useHealthProfile = false,
   sessionId: sessionIdProp,
   onSessionChange,
   onSessionTouched,
@@ -336,6 +339,17 @@ export default function ChatWindow({
       ac.abort()
     }, 180000)
 
+    const attachProfile = Boolean(useHealthProfile) || questionRequestsPersonalProfile(text)
+    let activeProfile = attachProfile ? profile : null
+    if (attachProfile && !activeProfile) {
+      try {
+        const loaded = await fetchConsultProfile(token)
+        activeProfile = loaded?.profile || null
+      } catch {
+        activeProfile = null
+      }
+    }
+
     try {
       await streamConsultChat({
         token,
@@ -346,7 +360,8 @@ export default function ChatWindow({
         usePubmed: isProfessional && usePubmed,
         useCochrane: isProfessional && useCochrane,
         useEuropePmc: isProfessional && useEuropePmc,
-        profile,
+        profile: activeProfile,
+        useHealthProfile: attachProfile,
         attachments: toApiAttachments(pending),
         linkSources,
         signal: ac.signal,
