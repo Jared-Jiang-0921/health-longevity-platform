@@ -40,6 +40,8 @@
  *   初诊 2 型糖尿病中的维生素 D 代谢物观察研究，以及以 2 型糖尿病发病或糖尿病预防为主终点的
  *   补充试验或荟萃（含 VITAL 糖尿病附属分析），也不算同题。成人的心血管或癌症大型试验、
  *   成人死亡综述和骨折综述仍可留下。点名 D-Health 或 NEJM 的句子只绑到题名或期刊对得上的原始论文。
+ *   鱼油或 ω-3 的结果不能绑到维生素 D 主键；只有池里有 ω-3 主键时才保留该主张。
+ *   「更新后的证据方向」若只是某一大型试验自己的限度，去掉这层说法，保留该试验自己的限度。
  */
 
 import { lookupPmidRecords } from './consultCitationVerify.js'
@@ -692,6 +694,68 @@ function hasTrialPrimary(pool, predicate) {
   return pool.some((record) => !record.rejected && predicate(record))
 }
 
+function fishOilResultClaim(line) {
+  return /(?:和|与|及)\s*鱼油(?:均|都)?(?:未|没有|不能|无法)|鱼油(?:均|都)?(?:未|没有|不能|无法)|ω-?\s*3[^。\n]{0,8}(?:未|没有|不能)|omega-?\s*3[^。\n]{0,16}(?:did not|未|没有|不能)/i.test(stripCites(line))
+}
+
+function findOmega3Primary(pool) {
+  return pool.find((record) => (
+    !record.rejected
+    && record.evidenceTypeKey === 'primary'
+    && record.pmid !== '30415629'
+    && (record.pmid === '30415637' || /marine\s+n-?\s*3|n-3\s+fatty|omega-?\s*3\s+fatty/i.test(record.title || ''))
+  )) || null
+}
+
+function splitFishOilResult(line) {
+  const bare = stripCites(line)
+  const joint = bare.match(/维生素\s*D\s*(?:和|与|及)\s*鱼油(均未|都不能|都没有|未|没有|不能|无法)/i)
+  if (joint) {
+    const verb = joint[1]
+    const vitaminVerb = verb.replace(/^均|^都/, '')
+    const vitaminLine = bare.replace(joint[0], `维生素D${vitaminVerb}`)
+    const fishLine = `鱼油${vitaminVerb}${bare.slice(joint.index + joint[0].length)}`.split(/[|｜]/)[0].trim()
+    return { vitaminLine, fishLine }
+  }
+  const only = bare.match(/鱼油(?:均|都)?(?:未|没有|不能|无法)[^。\n|]*/i)
+  if (!only) return null
+  return {
+    vitaminLine: bare.replace(only[0], '').replace(/\|\s*(?=\|)/g, '|').trim(),
+    fishLine: only[0].replace(/^鱼油均/, '鱼油').replace(/^鱼油都/, '鱼油').trim(),
+  }
+}
+
+function lineStillHasVitaminDClaim(line) {
+  return /维生素\s*D|vitamin\s*d|\bVITAL\b|25[,，]?\s*0{3}|[0-9]\s*万/i.test(line)
+}
+
+function rewriteFishOilResult(line, ctx, nested) {
+  const split = splitFishOilResult(line)
+  if (!split) return null
+  const omega = findOmega3Primary(ctx.pool)
+  const keepVitamin = lineStillHasVitaminDClaim(split.vitaminLine)
+  if (!omega) {
+    if (!keepVitamin) return ctx.copy.unsourced
+    return rewriteSentence(split.vitaminLine, ctx, nested, true)
+  }
+  const parts = []
+  if (keepVitamin) parts.push(rewriteSentence(split.vitaminLine, ctx, nested, true))
+  parts.push(bind(split.fishLine, [omega], false, ctx.copy))
+  return parts.filter(Boolean).join('\n')
+}
+
+function stripTrialUpdateLabel(line) {
+  if (!/更新后的证据方向/.test(line)) return line
+  if (/荟萃|系统综述|系统评价|meta-?analysis|systematic\s+review|结论已经改变|结论已改变/i.test(line)) return line
+  if (!/D-Health|DHealth|VITAL|大型随机/i.test(line)) return line
+  if (!/未显示|没有看到|未观察到|未预防|没有降低|不支持/i.test(line)) return line
+  return line
+    .replace(/作为后续大型试验之一[，,]?\s*/g, '')
+    .replace(/更新后的证据方向仍是/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
 function rewriteSpecial(line, pool, copy, question) {
   if (/VITAL/i.test(line) && /\d+(?:\.\d+)?\s*%/.test(line)) return copy.percent
   if (/\d+(?:\.\d+)?\s*mg/i.test(line)) return copy.dose
@@ -1231,9 +1295,17 @@ function rewriteMixedClauses(line, ctx) {
   return out
 }
 
-function rewriteSentence(sentence, ctx, nested = false) {
-  const line = sentence.trim()
+function rewriteSentence(sentence, ctx, nested = false, handled = false) {
+  let line = sentence.trim()
   if (!line) return sentence
+  if (!handled && /更新后的证据方向/.test(line)) {
+    const stripped = stripTrialUpdateLabel(line)
+    if (stripped !== line) return rewriteSentence(stripped, ctx, nested, false)
+  }
+  if (!handled && fishOilResultClaim(line)) {
+    const rewritten = rewriteFishOilResult(line, ctx, nested)
+    if (rewritten != null) return rewritten
+  }
   if (!nested && !/\|/.test(line)) {
     const mixed = rewriteMixedClauses(line, ctx)
     if (mixed != null) return mixed
