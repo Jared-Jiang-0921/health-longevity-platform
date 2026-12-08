@@ -34,6 +34,9 @@
  *   「随着大型试验加入，结论已经改变」「更新方向」和「很小的获益或下降信号」，也算后来的发现。
  *   「唯一还留着的口子」「还留着的口子」，以及「可能小幅降低癌症死亡风险，但效应小」，
  *   同样算残余的癌症死亡弱信号。没有晚于已引用原始研究的系统综述或荟萃时改写整句。
+ *   「唯一还需要说清的尾巴」「不是完全没作用」「获益幅度太小」，
+ *   以及「可能降低癌症死亡」旁边的「弱信号」，也是同一类残余获益。
+ *   句子后半如果还留着「这个信号不足以…」，和前半一起改写，不把后半截拼在改写句后面。
  *   只在相关阅读里、且早于这个下限的 Cochrane，不能当作后来的证据。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
  *   正文点名 Cochrane 时，只能绑到 Cochrane 记录；对不上就改写。
@@ -817,6 +820,7 @@ function limitTail(line) {
     && !isMethodOrTrialResult(stripLimitWords(part))
     && !isFindingClause(part)
     && !/不足以改变|效应量有限|证据还不够|结论已经改变|获益不再成立|很小的/.test(part)
+    && !isResidualSignalResidue(part)
     && !(residualCancer && /不能等同|不能直接等同/.test(part))
   ))
   return tails.join('，')
@@ -927,9 +931,53 @@ function isPostYearLargeSampleUpdate(line) {
     || /大样本研究改变了[^。\n]{0,16}(?:早年|先前|以前|原有)/.test(bare)
 }
 
+function isResidualTailFraming(line) {
+  const bare = stripCites(line).replace(/\*\*/g, '')
+  return /说清的[^。\n]{0,8}尾巴/.test(bare)
+    || /(?:留下|剩下|还留)的[^。\n]{0,6}尾巴/.test(bare)
+}
+
+function isNotCompletelyIneffective(line) {
+  return /不是[^。\n]{0,6}完全没作用/.test(stripCites(line).replace(/\*\*/g, ''))
+}
+
+function isBenefitMagnitudeTooSmall(line) {
+  return /获益(?:的)?幅度[^。\n]{0,8}(?:太|过|较|很|偏)?小/.test(stripCites(line).replace(/\*\*/g, ''))
+}
+
+function isCancerDeathWeakSignal(line) {
+  const bare = stripCites(line).replace(/\*\*/g, '')
+  if (!bare || isHistoricalReviewOwnFinding(bare) || isDirectlyNegatedCancerDeathBenefit(bare)) return false
+  if (!/弱信号|微弱信号/.test(bare)) return false
+  if (!/(?:降低|下降)[^。\n]{0,32}(?:癌症死亡|死于癌症)|(?:癌症死亡|死于癌症)[^。\n]{0,32}(?:降低|下降)/.test(bare)) return false
+  return /(?:癌症死亡|死于癌症)[^。\n]{0,32}弱信号|弱信号[^。\n]{0,32}(?:癌症死亡|死于癌症|降低|下降)/.test(bare)
+}
+
+function isResidualSignalResidue(line) {
+  const bare = stripCites(line).replace(/\*\*/g, '')
+  return /(?:这个|该|这一)信号/.test(bare) && /不足以/.test(bare)
+}
+
+function isResidualNearSynonymFragment(line) {
+  const bare = stripCites(line)
+  if (!bare) return false
+  return isResidualTailFraming(bare)
+    || isNotCompletelyIneffective(bare)
+    || isBenefitMagnitudeTooSmall(bare)
+    || isCancerDeathWeakSignal(bare)
+    || isResidualSignalResidue(bare)
+}
+
+function isNearSynonymResidualClaim(line) {
+  const bare = stripCites(line)
+  if (!bare || isHistoricalReviewOwnFinding(bare) || isDirectlyNegatedCancerDeathBenefit(bare)) return false
+  return isResidualNearSynonymFragment(bare)
+}
+
 function isLeftoverUpdateSignal(line) {
   const bare = stripCites(line)
   if (/留着的口子/.test(bare)) return true
+  if (!isHistoricalReviewOwnFinding(bare) && (isResidualTailFraming(bare) || isResidualSignalResidue(bare))) return true
   return /(?:目前|唯一)?(?:还保留|还留下)的(?:一点|一个)?信号/.test(bare)
     && /降低|下降|死亡|癌症|获益|风险/.test(bare)
 }
@@ -979,6 +1027,7 @@ function isResidualSmallSignal(line) {
   const bare = stripCites(line)
   if (!bare || isHistoricalReviewOwnFinding(bare)) return false
   if (/留着的口子/.test(bare)) return true
+  if (isResidualNearSynonymFragment(bare)) return true
   if (/很小的(?:获益|下降|受益|好处)?信号/.test(bare)) return true
   if (/不足以改变总体结论/.test(bare) && /信号|获益|下降|癌症/.test(bare)) return true
   if (/效应量有限/.test(bare) && /信号|下降|获益/.test(bare)) return true
@@ -1243,6 +1292,7 @@ function findSynthesisSource(line, ctx) {
 function bindOrRewriteSynthesis(line, ctx) {
   const match = findSynthesisSource(line, ctx)
   if (match) return bind(line, [match], false, ctx.copy)
+  if (isNearSynonymResidualClaim(line)) return ctx.copy.synthesis
   const tail = limitTail(stripCites(line))
   if (!tail || ctx.copy.synthesis.includes(tail)) return ctx.copy.synthesis
   return `${ctx.copy.synthesis}${/^[但而]/.test(tail) ? '' : '，'}${tail}`
@@ -1289,6 +1339,10 @@ function rewriteMixedClauses(line, ctx) {
         continue
       }
     }
+    if (prev && (prev.later || prev.synthesis) && isResidualNearSynonymFragment(item.text)) {
+      prev.items.push(item)
+      continue
+    }
     if (prev && prev.later && !prev.synthesis && item.text.trim() && isSynthesisClaim(item.text)) {
       prev.items.push(item)
       prev.synthesis = true
@@ -1331,6 +1385,7 @@ function rewriteSentence(sentence, ctx, nested = false, handled = false) {
     const rewritten = rewriteFishOilResult(line, ctx, nested)
     if (rewritten != null) return rewritten
   }
+  if (!/\|/.test(line) && isNearSynonymResidualClaim(line)) return bindOrRewriteSynthesis(line, ctx)
   if (!nested && !/\|/.test(line)) {
     const mixed = rewriteMixedClauses(line, ctx)
     if (mixed != null) return mixed
@@ -1439,8 +1494,10 @@ function rewriteLine(line, ctx) {
       continue
     }
     let next = rewriteSentence(sentence, ctx)
+    const replaced = next !== sentence
     if (delimiter === '。' && next.endsWith('。')) next = next.slice(0, -1)
     out += next + delimiter
+    if (replaced && delimiter === '。' && /^\s*\*{1,2}\s*$/.test(parts[i + 2] || '')) parts[i + 2] = ''
   }
   return out
 }
@@ -1782,6 +1839,7 @@ function continuationAfterRefusal(rest) {
     const match = rest.match(pattern)
     if (!match) continue
     const clause = match[1].replace(/^[，,但而]/, '')
+    if (isResidualSignalResidue(clause) || isResidualNearSynonymFragment(clause)) continue
     if (!isLimitLine(clause) && !isLimitLine(match[1])) continue
     return match[0]
   }

@@ -2088,6 +2088,131 @@ test('a residual cancer-death opening is removed unless a post-2019 review suppo
   }
 })
 
+test('near-synonym residual cancer-death wording is rewritten with the whole sentence', () => {
+  const dhealth = paper({
+    pmid: '37380191',
+    title: 'Vitamin D supplementation and major cardiovascular events: D-Health randomised controlled trial',
+    journal: 'BMJ',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2023 Jun 28',
+  })
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    journal: 'N Engl J Med',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const fracture = paper({
+    pmid: '24729336',
+    title: 'Vitamin D and vitamin D analogues for preventing fractures in post-menopausal women and older men',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Apr 14',
+    kind: 'cochrane',
+  })
+  const editorial = paper({
+    pmid: '55530332',
+    title: 'Vitamin D and the Cardiovascular System',
+    publicationTypes: ['Editorial'],
+    pubdate: '2024 Jun',
+  })
+  const narrative = paper({
+    pmid: '55530333',
+    title: 'Vitamin D and cardiovascular disease in adults: a narrative overview',
+    publicationTypes: ['Review', 'Journal Article'],
+    pubdate: '2024 Aug',
+  })
+  const laterMeta = paper({
+    pmid: '55530331',
+    title: 'Vitamin D supplementation and cancer mortality in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2024 Mar',
+  })
+  const citePmid = (audited, snippet) => {
+    const at = audited.body.indexOf(snippet)
+    assert.ok(at >= 0, snippet)
+    const matched = audited.body.slice(at, at + snippet.length + 220).match(/\[来源(\d+)\]/)
+    assert.ok(matched, snippet)
+    return audited.references[Number(matched[1]) - 1].pmid
+  }
+  const body = [
+    '对不缺维生素 D 的健康成年人，目前大型随机对照试验不支持靠补充维生素 D 来降低心血管疾病或癌症风险。',
+    'VITAL 纳入约 25000 名成年人 [来源1]。',
+    'VITAL 研究没有看到维生素 D 可能降低癌症死亡的弱信号 [来源1]。',
+    '2014 年 Cochrane 系统评价曾提示获益幅度太小 [来源2]。',
+    '## 唯一还需要说清的“尾巴”',
+    '也就是说，它不是“完全没作用”，而是**目前看到的获益幅度太小、证据强度不够，不能作为健康人群常规预防癌症或心血管病的理由。**',
+    '补充后的获益幅度较小，证据还不够把它当成预防手段。',
+    '不要因为看到“可能降低癌症死亡”的弱信号，就自行用高剂量维生素 D。',
+    '文献里那条可能降低癌症死亡的弱信号，不能当成补充理由。',
+    '后来的综述提示维生素 D 可能降低癌症死亡，而且这个信号不足以把“健康成年人常规补充维生素 D 防癌”变成推荐。',
+    '唯一还留着的口子是维生素 D3 可能小幅降低癌症死亡风险，而且这个信号不足以把“健康成年人常规补充维生素 D 防癌”变成推荐。',
+    '| 不是完全没作用 | 获益幅度较小 |',
+  ].join('\n')
+  const earlyPool = [vital, cochrane, fracture, dhealth, editorial, narrative]
+  const banned = /说清的“尾巴”|完全没作用|目前看到的获益幅度太小|获益幅度较小|“可能降低癌症死亡”的弱信号|文献里那条可能降低癌症死亡的弱信号|这个信号不足以|还留着的口子|可能小幅降低癌症死亡|就自行用高剂量|不转述这些发现。，/
+
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: earlyPool,
+  })
+  const text = formatAuditedConsultText(audited)
+  assert.doesNotMatch(audited.body, banned)
+  assert.doesNotMatch(audited.body, /发现。\*\*/)
+  assert.doesNotMatch(text, banned)
+  assert.match(audited.body, /没有可核对的对应文献/)
+  assert.match(audited.body, /不支持靠补充维生素 D 来降低心血管疾病或癌症风险/)
+  assert.match(audited.body, /没有看到维生素 D 可能降低癌症死亡的弱信号/)
+  assert.match(audited.body, /曾提示获益幅度太小/)
+  assert.match(text, /未知/)
+  assert.equal(citePmid(audited, '25000'), '30415629')
+  assert.equal(citePmid(audited, '没有看到维生素 D 可能降低癌症死亡的弱信号'), '30415629')
+  assert.equal(citePmid(audited, '曾提示获益幅度太小'), '24414552')
+  assert.equal(audited.references.some((item) => item.pmid === '24729336'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '37380191'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530332'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530333'), false)
+  assert.equal(audited.references.some((item) => item.pmid === '55530331'), false)
+
+  const kept = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [...earlyPool, laterMeta],
+  })
+  const keptText = formatAuditedConsultText(kept)
+  for (const snippet of [
+    '唯一还需要说清的“尾巴”',
+    '不是“完全没作用”',
+    '目前看到的获益幅度太小',
+    '补充后的获益幅度较小',
+    '“可能降低癌症死亡”的弱信号',
+    '文献里那条可能降低癌症死亡的弱信号',
+    '这个信号不足以把“健康成年人常规补充维生素 D 防癌”变成推荐',
+    '还留着的口子',
+  ]) {
+    assert.equal(citePmid(kept, snippet), '55530331', snippet)
+    assert.notEqual(citePmid(kept, snippet), '30415629', snippet)
+    assert.notEqual(citePmid(kept, snippet), '24414552', snippet)
+    assert.notEqual(citePmid(kept, snippet), '37380191', snippet)
+  }
+  assert.doesNotMatch(kept.body, /不转述这些发现。，/)
+  assert.doesNotMatch(keptText, /不转述这些发现。，/)
+  assert.equal(citePmid(kept, '25000'), '30415629')
+  assert.equal(citePmid(kept, '没有看到维生素 D 可能降低癌症死亡的弱信号'), '30415629')
+  assert.equal(citePmid(kept, '曾提示获益幅度太小'), '24414552')
+  assert.equal(kept.references.some((item) => item.pmid === '55530332'), false)
+  assert.equal(kept.references.some((item) => item.pmid === '55530333'), false)
+  assert.equal(kept.references.find((item) => item.pmid === '55530331').evidenceType, '系统综述')
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
