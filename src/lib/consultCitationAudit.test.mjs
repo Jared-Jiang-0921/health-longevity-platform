@@ -2506,6 +2506,98 @@ test('不等于完全没作用 is removed unless a later review is already in th
   assert.equal(kept.references.find((item) => item.pmid === '55530341').evidenceType, '系统综述')
 })
 
+test('dual-endpoint and 不等于 rules apply to other wording and other questions', () => {
+  const dhealth = paper({
+    pmid: '37380191',
+    title: 'Vitamin D supplementation and major cardiovascular events: D-Health randomised controlled trial',
+    journal: 'BMJ',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2023 Jun 28',
+  })
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    journal: 'N Engl J Med',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const laterMeta = paper({
+    pmid: '55530341',
+    title: 'Vitamin D supplementation and cancer and cardiovascular outcomes in adults: an updated meta-analysis of randomized trials',
+    publicationTypes: ['Meta-Analysis', 'Journal Article', 'Systematic Review'],
+    pubdate: '2024 Mar',
+  })
+  const question = '中老年人群额外补充维生素 D，心血管和癌症结局有哪些试验证据？'
+  assert.notEqual(question, Q4)
+  const pmidsOnLine = (audited, snippet) => {
+    const line = audited.body.split('\n').find((item) => item.includes(snippet))
+    assert.ok(line, snippet)
+    return [...line.matchAll(/\[来源(\d+)\]/g)].map((match) => audited.references[Number(match[1]) - 1].pmid)
+  }
+  const both = '随机对照试验把心血管疾病和侵袭性癌症并列观察，主要终点均未下降 [来源1]。'
+  const covered = auditConsultAnswer({
+    question,
+    body: both,
+    candidates: [dhealth, vital, cochrane],
+  })
+  assert.match(covered.body, /心血管疾病和侵袭性癌症/)
+  assert.deepEqual(pmidsOnLine(covered, '并列观察'), ['37380191', '30415629'])
+
+  const narrowed = auditConsultAnswer({
+    question,
+    body: both,
+    candidates: [dhealth, cochrane],
+  })
+  assert.match(narrowed.body, /心血管疾病/)
+  assert.doesNotMatch(narrowed.body, /侵袭性癌症|癌症/)
+  assert.deepEqual(pmidsOnLine(narrowed, '心血管疾病'), ['37380191'])
+  assert.equal(narrowed.references.some((item) => item.pmid === '30415629'), false)
+
+  const uncited = '单就目前读到的试验而言，心血管疾病或癌症风险都没有看到明确下降。'
+  for (const candidates of [[dhealth, vital], [dhealth]]) {
+    const untouched = auditConsultAnswer({ question, body: uncited, candidates })
+    const line = untouched.body.split('\n').find((item) => item.includes('没有看到明确下降'))
+    assert.equal(line, uncited)
+    assert.doesNotMatch(line, /\[来源/)
+  }
+
+  const restatement = '你的问题是：主要终点要不要同时纳入心血管疾病和癌症 [来源1]。'
+  const asked = auditConsultAnswer({
+    question,
+    body: restatement,
+    candidates: [dhealth, vital],
+  })
+  assert.match(asked.body, /主要终点要不要同时纳入心血管疾病和癌症/)
+  assert.deepEqual(pmidsOnLine(asked, '要不要同时纳入'), ['37380191'])
+
+  const residual = '把没有统计学差异说成不等于“完全没作用”会说过头，后续仍应维持目前不能外推成普遍建议这一限度 [来源1]。'
+  const removed = auditConsultAnswer({
+    question,
+    body: residual,
+    candidates: [dhealth, vital, cochrane],
+  })
+  assert.doesNotMatch(removed.body, /完全没作用|不等于/)
+  assert.doesNotMatch(removed.body, /不转述这些发现/)
+  assert.match(removed.body, /把没有统计学差异说成会说过头，后续仍应维持目前不能外推成普遍建议这一限度/)
+  assert.equal(pmidsOnLine(removed, '不能外推成普遍建议')[0], '37380191')
+
+  const kept = auditConsultAnswer({
+    question,
+    body: residual,
+    candidates: [dhealth, vital, cochrane, laterMeta],
+  })
+  assert.match(kept.body, /不等于“完全没作用”/)
+  assert.match(kept.body, /不能外推成普遍建议/)
+  assert.deepEqual(pmidsOnLine(kept, '不能外推成普遍建议'), ['55530341'])
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
