@@ -46,6 +46,12 @@
  *   初诊 2 型糖尿病中的维生素 D 代谢物观察研究，以及以 2 型糖尿病发病或糖尿病预防为主终点的
  *   补充试验或荟萃（含 VITAL 糖尿病附属分析），也不算同题。成人的心血管或癌症大型试验、
  *   成人死亡综述和骨折综述仍可留下。点名 D-Health 或 NEJM 的句子只绑到题名或期刊对得上的原始论文。
+ *   句子或表格行在讲 VITAL 的 eGFR / 肾功能分层时，只绑到题名已经写明该分层的论文。
+ *   候选里没有这篇分层论文时，不改绑到 VITAL 主论文，也不编造 PMID。
+ *   不是分层的 VITAL 主结果仍只绑 VITAL 主论文。
+ *   同一句把主要心血管事件和侵袭性癌症一起当作终点时，挂上的来源要合在一起盖住这两个终点。
+ *   当前来源只盖住其中一个、而候选里已有论文报告另一个时，补上那个来源；没有这样的候选时，
+ *   把句子收窄到已附来源实际报告的终点，不编造 PMID。癌症死亡不是侵袭性癌症。
  *   鱼油或 ω-3 的结果不能绑到维生素 D 主键；只有池里有 ω-3 主键时才保留该主张。
  *   「更新后的证据方向」若只是某一大型试验自己的限度，去掉这层说法，保留该试验自己的限度。
  */
@@ -542,9 +548,34 @@ function namedTrialConstraint(record, line) {
   return recordIsDHealth(record) || recordIsNejmVitaminD(record)
 }
 
+function isVitalKidneySubgroupClaim(line) {
+  const bare = stripCites(line)
+  if (!/维生素\s*D|vitamin\s*d|\bVITAL\b/i.test(bare)) return false
+  if (!/eGFR|肾小球滤过|肾功能|kidney function|renal function/i.test(bare)) return false
+  return /分层|亚组|subgroup|by\s+eGFR|不同肾功能|基线肾功能|肾功能水平/i.test(bare)
+}
+
+function recordIsVitalEgfrSubgroup(record) {
+  const title = String(record?.title || '')
+  if (!/eGFR|glomerular filtration|肾功能/i.test(title)) return false
+  if (!/vitamin\s*d|维生素\s*D|\bVITAL\b/i.test(title)) return false
+  return /\bVITAL\b|subgroup|stratified|by\s+eGFR|分层/i.test(title)
+}
+
+function findVitalEgfrSubgroup(pool, question) {
+  return pool.find((record) => (
+    !record.rejected
+    && record.evidenceTypeKey === 'primary'
+    && matchesQuestion(record, question)
+    && recordIsVitalEgfrSubgroup(record)
+  )) || null
+}
+
 function supportsPrimaryClause(record, line) {
   const title = record.title || ''
+  if (isVitalKidneySubgroupClaim(line)) return recordIsVitalEgfrSubgroup(record)
   if (/VITAL/i.test(line)) {
+    if (recordIsVitalEgfrSubgroup(record)) return false
     if (/维生素\s*D|vitamin\s*d/i.test(line) || record.pmid === '30415629') return record.pmid === '30415629'
     if (/鱼油|omega-?3|n-3/i.test(line) || record.pmid === '30415637') return record.pmid === '30415637'
     return record.pmid === '30415629' || record.pmid === '30415637'
@@ -762,7 +793,141 @@ function stripTrialUpdateLabel(line) {
     .trim()
 }
 
+function dualEndpointText(line) {
+  const bare = stripCites(line).replace(/\*\*/g, '')
+  const parts = bare.split(/[，,；;]/)
+  const kept = parts.filter((part) => !/而非|不能(?:直接)?等同|不能当作|终点不是|不是[^，。\n]{0,12}(?:心血管|癌症)/.test(part))
+  return kept.join('，')
+}
+
+function textReportsCardiovascularEvents(text) {
+  return /主要心血管事件|心血管事件|major cardiovascular events|cardiovascular events/i.test(text)
+}
+
+function textReportsInvasiveCancer(text) {
+  return /侵袭性癌症|invasive cancer|癌症(?!死亡)|(?<![A-Za-z])cancer(?!\s+(?:mortality|death))/i.test(text)
+}
+
+function dualEndpointClaim(line) {
+  const bare = dualEndpointText(line)
+  if (!bare || !textReportsCardiovascularEvents(bare) || !textReportsInvasiveCancer(bare)) return false
+  return /作为终点|硬终点|终点|未见|未观察|没有观察|没有看到|均未|均没有|不能预防|没有降低|未降低|显著下降|显著降低|did not|no significant/i.test(bare)
+}
+
+function recordReportsCardiovascularEvents(record) {
+  return /cardiovascular|心血管/i.test(record?.title || '')
+}
+
+function recordReportsInvasiveCancer(record) {
+  const title = String(record?.title || '')
+  if (!/cancer|癌症/i.test(title)) return false
+  const stripped = title.replace(/cancer\s+(?:mortality|death|deaths)|cancers?\s+mortality|癌症死亡|癌症死亡率|死于癌症/gi, '')
+  return /cancer|癌症/i.test(stripped)
+}
+
+function recordMatchesIntervention(record, line, question) {
+  const title = String(record?.title || '')
+  const omegaTitle = /marine\s+n-?\s*3|n-3\s+fatty|omega-?\s*3\s+fatty/i.test(title) && !/vitamin\s*d/i.test(title)
+  if (record?.pmid === '30415637' || omegaTitle) return /鱼油|omega-?\s*3|n-3/i.test(line)
+  if (/维生素\s*D|vitamin\s*d/i.test(`${line}\n${question}`)) return /vitamin\s*d|维生素\s*D/i.test(title)
+  return true
+}
+
+function endpointCandidate(record, line, ctx) {
+  return Boolean(
+    record
+    && !record.rejected
+    && record.title
+    && record.evidenceTypeKey === 'primary'
+    && matchesQuestion(record, ctx.question)
+    && recordMatchesIntervention(record, line, ctx.question)
+    && (recordReportsCardiovascularEvents(record) || recordReportsInvasiveCancer(record))
+  )
+}
+
+function endpointPickScore(record, chosen) {
+  let score = record.evidenceTypeKey === 'primary' ? 4 : 0
+  if (!recordIsVitalEgfrSubgroup(record)) score += 2
+  const missingCv = !chosen.some(recordReportsCardiovascularEvents)
+  const missingCancer = !chosen.some(recordReportsInvasiveCancer)
+  if (missingCv && recordReportsCardiovascularEvents(record)) score += 1
+  if (missingCancer && recordReportsInvasiveCancer(record)) score += 1
+  return score
+}
+
+function pickEndpointRecord(kind, line, ctx, chosen) {
+  const chosenKeys = new Set(chosen.map((record) => record.key))
+  const reports = kind === 'cv' ? recordReportsCardiovascularEvents : recordReportsInvasiveCancer
+  const matches = ctx.pool.filter((record) => (
+    !chosenKeys.has(record.key)
+    && endpointCandidate(record, line, ctx)
+    && reports(record)
+  ))
+  matches.sort((a, b) => endpointPickScore(b, chosen) - endpointPickScore(a, chosen))
+  return matches[0] || null
+}
+
+function removeJoinedPhrase(text, phrase) {
+  const join = '\\s*(?:和|与|及|、|或|and)\\s*'
+  return text
+    .replace(new RegExp(`${join}(?:${phrase})`, 'gi'), '')
+    .replace(new RegExp(`(?:${phrase})${join}`, 'gi'), '')
+    .replace(new RegExp(phrase, 'gi'), '')
+}
+
+function narrowDualEndpointLine(line, { dropCv, dropCancer }) {
+  let text = line
+  if (dropCancer) {
+    text = removeJoinedPhrase(text, '侵袭性癌症')
+    text = removeJoinedPhrase(text, 'invasive cancer')
+    text = removeJoinedPhrase(text, '癌症(?!死亡)')
+    text = removeJoinedPhrase(text, '(?<![A-Za-z])cancer(?!\\s+(?:mortality|death))')
+  }
+  if (dropCv) {
+    text = removeJoinedPhrase(text, '主要心血管事件')
+    text = removeJoinedPhrase(text, '心血管事件')
+    text = removeJoinedPhrase(text, 'major cardiovascular events')
+    text = removeJoinedPhrase(text, 'cardiovascular events')
+  }
+  return text.replace(/[ \t]{2,}/g, ' ').trim()
+}
+
+function coverReportedEndpoints(line, ctx) {
+  if (!dualEndpointClaim(line) || isVitalKidneySubgroupClaim(line)) return null
+  const chosen = []
+  const push = (record) => {
+    if (!endpointCandidate(record, line, ctx) || chosen.some((item) => item.key === record.key)) return
+    chosen.push(record)
+  }
+  if (lineNamesDHealth(line) || lineNamesNejm(line)) {
+    const named = ctx.pool.find((record) => (
+      endpointCandidate(record, line, ctx)
+      && namedTrialConstraint(record, line) === true
+      && !recordIsVitalEgfrSubgroup(record)
+    ))
+    if (!named) return null
+    push(named)
+  } else {
+    for (const record of markerRecords(line, ctx.byIndex)) push(record)
+  }
+  if (!chosen.some(recordReportsCardiovascularEvents)) push(pickEndpointRecord('cv', line, ctx, chosen))
+  if (!chosen.some(recordReportsInvasiveCancer)) push(pickEndpointRecord('cancer', line, ctx, chosen))
+  if (!chosen.length) return null
+  const dropCv = !chosen.some(recordReportsCardiovascularEvents)
+  const dropCancer = !chosen.some(recordReportsInvasiveCancer)
+  if (dropCv && dropCancer) return null
+  const text = (dropCv || dropCancer) ? narrowDualEndpointLine(line, { dropCv, dropCancer }) : line
+  if (dropCancer && textReportsInvasiveCancer(dualEndpointText(text))) return null
+  if (dropCv && textReportsCardiovascularEvents(dualEndpointText(text))) return null
+  return bind(text, chosen, false, ctx.copy)
+}
+
 function rewriteSpecial(line, pool, copy, question) {
+  if (isVitalKidneySubgroupClaim(line)) {
+    const subgroup = findVitalEgfrSubgroup(pool, question)
+    if (!subgroup) return copy.unsourced
+    return bind(line, [subgroup], false, copy)
+  }
   if (/VITAL/i.test(line) && /\d+(?:\.\d+)?\s*%/.test(line)) return copy.percent
   if (/\d+(?:\.\d+)?\s*mg/i.test(line)) return copy.dose
   if (/单次口服|健康男性单次|单次人体/.test(line) && !findPrimary(line, pool, question)) return copy.singleDose
@@ -1403,6 +1568,8 @@ function rewriteSentence(sentence, ctx, nested = false, handled = false) {
   if (isSynthesisClaim(line)) return bindOrRewriteSynthesis(line, ctx)
   const special = rewriteSpecial(line, ctx.pool, ctx.copy, ctx.question)
   if (special != null) return special
+  const covered = coverReportedEndpoints(line, ctx)
+  if (covered != null) return covered
   if (CLOCK_NAME_RE.test(line)) return stripCites(line)
   const cited = markerRecords(line, ctx.byIndex).filter((record) => !record.rejected && record.title)
   if (isStrongClaim(line)) {

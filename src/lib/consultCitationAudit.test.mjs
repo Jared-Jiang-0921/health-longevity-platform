@@ -2213,6 +2213,114 @@ test('near-synonym residual cancer-death wording is rewritten with the whole sen
   assert.equal(kept.references.find((item) => item.pmid === '55530331').evidenceType, '系统综述')
 })
 
+test('Q4 binds a VITAL eGFR row to the subgroup paper and does not leave both endpoints on D-Health alone', () => {
+  const dhealth = paper({
+    pmid: '37380191',
+    title: 'Vitamin D supplementation and major cardiovascular events: D-Health randomised controlled trial',
+    journal: 'BMJ',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2023 Jun 28',
+  })
+  const vital = paper({
+    pmid: '30415629',
+    title: 'Vitamin D Supplements and Prevention of Cancer and Cardiovascular Disease',
+    journal: 'N Engl J Med',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial', 'Multicenter Study'],
+    pubdate: '2019 Jan 3',
+  })
+  const cochrane = paper({
+    pmid: '24414552',
+    title: 'Vitamin D supplementation for prevention of mortality in adults',
+    publicationTypes: ['Journal Article', 'Meta-Analysis', 'Systematic Review'],
+    pubdate: '2014 Jan 10',
+    kind: 'cochrane',
+  })
+  const egfr = paper({
+    pmid: '36591342',
+    title: 'Effects of Vitamin D(3) Supplementation on Cardiovascular and Cancer Outcomes by eGFR in VITAL',
+    journal: 'Kidney360',
+    publicationTypes: ['Journal Article', 'Randomized Controlled Trial'],
+    pubdate: '2022 Dec 29',
+  })
+  const pmidsOnLine = (audited, snippet) => {
+    const line = audited.body.split('\n').find((item) => item.includes(snippet))
+    assert.ok(line, snippet)
+    return [...line.matchAll(/\[来源(\d+)\]/g)].map((match) => {
+      const record = audited.references[Number(match[1]) - 1]
+      assert.ok(record, `${snippet} [来源${match[1]}]`)
+      return record.pmid
+    })
+  }
+  const body = [
+    '你问到的这个问题，目前大型随机试验的结论相当一致：**在一般健康成年人中，单纯为了降低心血管疾病或癌症风险而常规补充维生素 D，主要临床试验没有看到明确的疾病事件下降**。',
+    '## 大型试验怎么看 [来源1]',
+    '| 证据 | 它主要回答什么 | 对心血管/癌症的结论 |',
+    '|---|---|---|',
+    '| VITAL 试验 | 一般中老年成人每日补充维生素 D₃ 与安慰剂比较 | 侵袭性癌症、主要心血管事件均未见显著降低 | [来源2]',
+    '| D-Health 试验 | 社区成年人补充维生素 D 的主要心血管事件 | 主要心血管事件未见显著下降 | [来源1]',
+    '| VITAL 按 eGFR 分层 | 不同肾功能水平下补充维生素 D 的心血管与癌症结局 | 即使按基线肾功能分层，也没有看到明确获益 | [来源2]',
+    '| Cochrane 2014 系统评价 | 成人总死亡率，而非专门的心血管或癌症事件 | 提示维生素 D₃ 可能对总死亡率有较早的弱信号，但这不能直接等同为防癌或防心血管事件 | [来源3]',
+    '- **证据支持的是：无明显获益。** 大型随机对照试验以主要心血管事件和侵袭性癌症作为终点时，没有观察到补充维生素 D 带来显著下降 [来源1]。',
+    '- **肾功能分层后也一样。** 没有因为某些人基线肾功能略差，就出现额外的心血管或癌症保护效应 [来源4]。',
+    '- **总死亡率信号不能偷换概念。** 较早的系统评价看到的是成人总死亡率层面的可能信号，但其终点不是心血管事件或癌症发生率本身，不能当作“补维生素 D 可以防癌、防心血管病”的强证据 [来源3]。',
+  ].join('\n')
+  const audited = auditConsultAnswer({
+    question: Q4,
+    body,
+    candidates: [dhealth, vital, cochrane, egfr],
+  })
+  assert.match(audited.body, /主要临床试验没有看到明确的疾病事件下降/)
+  assert.match(audited.body, /大型试验怎么看/)
+  assert.deepEqual(pmidsOnLine(audited, 'VITAL 试验'), ['30415629'])
+  assert.deepEqual(pmidsOnLine(audited, 'D-Health 试验'), ['37380191'])
+  assert.deepEqual(pmidsOnLine(audited, 'eGFR'), ['36591342'])
+  assert.equal(pmidsOnLine(audited, 'eGFR').includes('30415629'), false)
+  assert.deepEqual(pmidsOnLine(audited, '弱信号'), ['24414552'])
+  assert.match(audited.body, /总死亡率有较早的弱信号/)
+  assert.deepEqual(pmidsOnLine(audited, '终点不是'), ['24414552'])
+  assert.deepEqual(pmidsOnLine(audited, '基线肾功能'), ['36591342'])
+  const limit = pmidsOnLine(audited, '作为终点')
+  assert.deepEqual(limit, ['37380191', '30415629'])
+  assert.match(audited.body, /主要心血管事件和侵袭性癌症作为终点/)
+  assert.equal(audited.references.some((item) => item.pmid === '36591342'), true)
+
+  const missingSubgroup = auditConsultAnswer({
+    question: Q4,
+    body: [
+      '| VITAL 试验 | 一般中老年成人每日补充维生素 D₃ 与安慰剂比较 | 侵袭性癌症、主要心血管事件均未见显著降低 | [来源1]',
+      '| VITAL 按 eGFR 分层 | 不同肾功能水平下补充维生素 D 的心血管与癌症结局 | 即使按基线肾功能分层，也没有看到明确获益 | [来源1]',
+    ].join('\n'),
+    candidates: [vital],
+  })
+  assert.deepEqual(pmidsOnLine(missingSubgroup, 'VITAL 试验'), ['30415629'])
+  assert.equal(missingSubgroup.references.some((item) => item.pmid === '36591342'), false)
+  assert.doesNotMatch(missingSubgroup.body, /36591342/)
+  for (const line of missingSubgroup.body.split('\n')) {
+    if (!/eGFR|肾功能分层|不同肾功能/.test(line)) continue
+    const ids = [...line.matchAll(/\[来源(\d+)\]/g)].map((match) => missingSubgroup.references[Number(match[1]) - 1]?.pmid)
+    assert.equal(ids.includes('30415629'), false, line)
+  }
+
+  const narrowed = auditConsultAnswer({
+    question: Q4,
+    body: '大型随机对照试验以主要心血管事件和侵袭性癌症作为终点时，没有观察到补充维生素 D 带来显著下降 [来源1]。',
+    candidates: [dhealth, cochrane],
+  })
+  assert.match(narrowed.body, /以主要心血管事件作为终点/)
+  assert.doesNotMatch(narrowed.body, /侵袭性癌症|癌症/)
+  assert.deepEqual(pmidsOnLine(narrowed, '主要心血管事件'), ['37380191'])
+  assert.equal(narrowed.references.some((item) => item.pmid === '30415629' || item.pmid === '36591342'), false)
+
+  const subgroupFillsCancer = auditConsultAnswer({
+    question: Q4,
+    body: '大型随机对照试验以主要心血管事件和侵袭性癌症作为终点时，没有观察到补充维生素 D 带来显著下降 [来源1]。',
+    candidates: [dhealth, egfr],
+  })
+  assert.deepEqual(pmidsOnLine(subgroupFillsCancer, '作为终点'), ['37380191', '36591342'])
+  assert.match(subgroupFillsCancer.body, /侵袭性癌症/)
+  assert.equal(subgroupFillsCancer.references.some((item) => item.pmid === '30415629'), false)
+})
+
 test('PMID verification drops an explicit miss and keeps a network failure', async () => {
   const calls = []
   const fetchImpl = async (url) => {
