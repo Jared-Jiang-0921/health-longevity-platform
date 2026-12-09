@@ -34,8 +34,13 @@
  *   「随着大型试验加入，结论已经改变」「更新方向」和「很小的获益或下降信号」，也算后来的发现。
  *   「唯一还留着的口子」「还留着的口子」，以及「可能小幅降低癌症死亡风险，但效应小」，
  *   同样算残余的癌症死亡弱信号。没有晚于已引用原始研究的系统综述或荟萃时改写整句。
- *   「唯一还需要说清的尾巴」「不是完全没作用」「获益幅度太小」，
- *   以及「可能降低癌症死亡」旁边的「弱信号」，也是同一类残余获益。
+ *   「唯一还需要说清的尾巴」「不是完全没作用」「不等于完全没作用」「获益幅度太小」，
+ *   以及「可能降低癌症死亡」旁边的「弱信号」，也是同一类残余获益。引号可以夹在这些词中间。
+ *   没有更晚的系统综述或荟萃时，这些残余仍整句改写。
+ *   「不等于完全没作用」和「不是完全没作用」是同一类，以后每次审计都按这个措辞类处理，不限于某一句原文。
+ *   没有晚于已引用原始研究、且对得上的系统综述或荟萃时，只删除「不等于完全没作用」这个分句，
+ *   保留后面的限度说明和它已有的来源，不整句换成「此处不转述这些发现」。
+ *   句中若还有别的残余获益，仍整句改写。有对得上且更晚的系统综述或荟萃时，保留残余说法并改绑到那篇综述。
  *   句子后半如果还留着「这个信号不足以…」，和前半一起改写，不把后半截拼在改写句后面。
  *   只在相关阅读里、且早于这个下限的 Cochrane，不能当作后来的证据。
  *   对不上后来的来源就改写整行或该分句，不转述该发现。单一试验或更早综述不能顶上。
@@ -49,11 +54,16 @@
  *   句子或表格行在讲 VITAL 的 eGFR / 肾功能分层时，只绑到题名已经写明该分层的论文。
  *   候选里没有这篇分层论文时，不改绑到 VITAL 主论文，也不编造 PMID。
  *   不是分层的 VITAL 主结果仍只绑 VITAL 主论文。
- *   同一句把主要心血管事件和侵袭性癌症一起当作终点时，挂上的来源要合在一起盖住这两个终点。
- *   当前来源只盖住其中一个、而候选里已有论文报告另一个时，补上那个来源；没有这样的候选时，
- *   把句子收窄到已附来源实际报告的终点，不编造 PMID。癌症死亡不是侵袭性癌症。
  *   鱼油或 ω-3 的结果不能绑到维生素 D 主键；只有池里有 ω-3 主键时才保留该主张。
  *   「更新后的证据方向」若只是某一大型试验自己的限度，去掉这层说法，保留该试验自己的限度。
+ * - 同一句同时断言心血管终点（心血管事件、心血管病或心血管疾病）和侵袭性癌症时，
+ *   挂上的来源要合在一起盖住这两个终点。网站咨询和连接器以后的每次引用审计都走这一条，
+ *   不看题干是不是某一道维生素 D 问题，也不对照某一句原文。
+ *   当前来源只盖住其中一个、而候选里已有论文报告另一个时，补上那个来源；没有这样的候选时，
+ *   把句子收窄到已附来源实际报告的终点，不编造 PMID。癌症死亡不是侵袭性癌症。
+ *   句子里没有来源编号时，不新加来源，也不因双终点删词。
+ *   复述题干的问句不是双终点主张：句子在复述所问（你问、你的问题、所问、问题是、题目是），
+ *   并且用能不能、能否、是否、要不要、吗或问号发问，又没有报告试验结果。
  */
 
 import { lookupPmidRecords } from './consultCitationVerify.js'
@@ -801,7 +811,15 @@ function dualEndpointText(line) {
 }
 
 function textReportsCardiovascularEvents(text) {
-  return /主要心血管事件|心血管事件|major cardiovascular events|cardiovascular events/i.test(text)
+  return /主要心血管事件|心血管事件|心血管疾病|心血管病|major cardiovascular events|major cardiovascular disease|cardiovascular events|cardiovascular disease/i.test(text)
+}
+
+function isAskedQuestionRestatement(line) {
+  const bare = stripCites(line).replace(/\*\*/g, '').trim()
+  const framesQuestion = /你问|你的问题|所问|问题是|题目是/.test(bare)
+  const questionForm = /能不能|能否|是否|要不要|吗|[？?]/.test(bare)
+  if (!framesQuestion || !questionForm) return false
+  return !/(?:作为终点|未见|未观察|没有观察|没有看到|均未|均没有|不能预防|没有降低|未降低|显著下降|显著降低|不支持|不能把|did not|no significant)/i.test(bare)
 }
 
 function textReportsInvasiveCancer(text) {
@@ -809,9 +827,14 @@ function textReportsInvasiveCancer(text) {
 }
 
 function dualEndpointClaim(line) {
+  if (isAskedQuestionRestatement(line)) return false
   const bare = dualEndpointText(line)
   if (!bare || !textReportsCardiovascularEvents(bare) || !textReportsInvasiveCancer(bare)) return false
   return /作为终点|硬终点|终点|未见|未观察|没有观察|没有看到|均未|均没有|不能预防|没有降低|未降低|显著下降|显著降低|did not|no significant/i.test(bare)
+}
+
+function lineHasAttachedSource(line) {
+  return /\[(?:来源|source|源|P)\s*\d+\]|\{\{cite:[^}]+\}\}/i.test(line)
 }
 
 function recordReportsCardiovascularEvents(record) {
@@ -884,16 +907,21 @@ function narrowDualEndpointLine(line, { dropCv, dropCancer }) {
     text = removeJoinedPhrase(text, '(?<![A-Za-z])cancer(?!\\s+(?:mortality|death))')
   }
   if (dropCv) {
+    text = removeJoinedPhrase(text, '心血管疾病')
+    text = removeJoinedPhrase(text, '心血管病')
     text = removeJoinedPhrase(text, '主要心血管事件')
     text = removeJoinedPhrase(text, '心血管事件')
     text = removeJoinedPhrase(text, 'major cardiovascular events')
+    text = removeJoinedPhrase(text, 'major cardiovascular disease')
     text = removeJoinedPhrase(text, 'cardiovascular events')
+    text = removeJoinedPhrase(text, 'cardiovascular disease')
   }
   return text.replace(/[ \t]{2,}/g, ' ').trim()
 }
 
 function coverReportedEndpoints(line, ctx) {
   if (!dualEndpointClaim(line) || isVitalKidneySubgroupClaim(line)) return null
+  if (!lineHasAttachedSource(line)) return null
   const chosen = []
   const push = (record) => {
     if (!endpointCandidate(record, line, ctx) || chosen.some((item) => item.key === record.key)) return
@@ -1102,8 +1130,38 @@ function isResidualTailFraming(line) {
     || /(?:留下|剩下|还留)的[^。\n]{0,6}尾巴/.test(bare)
 }
 
+function plainResidualText(line) {
+  return stripCites(line).replace(/\*\*/g, '')
+}
+
 function isNotCompletelyIneffective(line) {
-  return /不是[^。\n]{0,6}完全没作用/.test(stripCites(line).replace(/\*\*/g, ''))
+  return /(?:不等于|不是)[^。\n]{0,6}完全没作用/.test(plainResidualText(line))
+}
+
+function isUnequalToCompletelyIneffective(line) {
+  return /不等于[^。\n]{0,6}完全没作用/.test(plainResidualText(line))
+}
+
+function removeUnequalIneffectiveClause(line) {
+  return String(line || '')
+    .replace(/\*{0,2}不等于[^。\n]{0,6}完全没作用[”"」』'’]*\*{0,2}/g, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim()
+}
+
+function rewriteIneffectiveResidual(line, ctx) {
+  if (/\|/.test(line) || !isUnequalToCompletelyIneffective(line)) return null
+  const source = findSynthesisSource(line, ctx)
+  if (source) return bind(line, [source], false, ctx.copy)
+  const stripped = removeUnequalIneffectiveClause(line)
+  if (isUnequalToCompletelyIneffective(stripped)) return null
+  const bare = plainResidualText(stripped).trim()
+  if (!bare || isLaterSynthesisClaim(stripped) || isNearSynonymResidualClaim(stripped)) return null
+  const cited = markerRecords(stripped, ctx.byIndex).filter((record) => (
+    !record.rejected && record.title && onTopic(record, ctx.question, true)
+  ))
+  if (cited.length) return bind(stripped, cited, false, ctx.copy)
+  return rewriteSentence(stripped, ctx, true)
 }
 
 function isBenefitMagnitudeTooSmall(line) {
@@ -1550,7 +1608,11 @@ function rewriteSentence(sentence, ctx, nested = false, handled = false) {
     const rewritten = rewriteFishOilResult(line, ctx, nested)
     if (rewritten != null) return rewritten
   }
-  if (!/\|/.test(line) && isNearSynonymResidualClaim(line)) return bindOrRewriteSynthesis(line, ctx)
+  if (!/\|/.test(line)) {
+    const ineffective = rewriteIneffectiveResidual(line, ctx)
+    if (ineffective != null) return ineffective
+    if (isNearSynonymResidualClaim(line)) return bindOrRewriteSynthesis(line, ctx)
+  }
   if (!nested && !/\|/.test(line)) {
     const mixed = rewriteMixedClauses(line, ctx)
     if (mixed != null) return mixed
