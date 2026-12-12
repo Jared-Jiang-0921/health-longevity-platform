@@ -178,6 +178,30 @@ export const CHECKED_PRIMARIES = [
   },
 ]
 
+export function mergeCheckedPrimaries(extra) {
+  const merged = CHECKED_PRIMARIES.slice()
+  const seen = new Set(CHECKED_PRIMARIES.map((item) => String(item.pmid || '')))
+  for (const item of extra || []) {
+    const pmid = String(item?.pmid || '').replace(/\D/g, '')
+    const doi = String(item?.doi || '').trim()
+    if ((!pmid && !doi) || (pmid && seen.has(pmid))) continue
+    if (pmid) seen.add(pmid)
+    merged.push({
+      pmid,
+      doi,
+      title: String(item?.title || '').slice(0, 200),
+      evidenceTypeKey: 'primary',
+      when(question, body) {
+        const blob = `${question}\n${body}`
+        if (pmid && blob.includes(pmid)) return true
+        if (doi && blob.toLowerCase().includes(doi.toLowerCase())) return true
+        return false
+      },
+    })
+  }
+  return merged
+}
+
 const ENTITIES = [
   { key: 'nmn', re: /NMN|nicotinamide mononucleotide|β-nicotinamide/i },
   { key: 'dq', re: /达沙替尼|dasatinib|槲皮素|檀皮素|quercetin|senolytic/i },
@@ -393,6 +417,7 @@ export function candidatesFromMeta(meta) {
   }
   const sources = Array.isArray(meta.sources) ? meta.sources : (Array.isArray(meta.rag) ? meta.rag : [])
   for (const item of sources) push(item, 'kb')
+  for (const item of Array.isArray(meta.evidence) ? meta.evidence : []) push(item, 'evidence_card')
   for (const item of Array.isArray(meta.pubmed) ? meta.pubmed : []) push(item, 'pubmed')
   for (const item of Array.isArray(meta.cochrane) ? meta.cochrane : []) push(item, 'cochrane')
   for (const item of Array.isArray(meta.europepmc) ? meta.europepmc : []) push(item, 'europepmc')

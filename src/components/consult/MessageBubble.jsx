@@ -59,6 +59,7 @@ export default function MessageBubble({
     if (s?.kind === 'cochrane') return 'Cochrane · '
     if (s?.kind === 'europepmc') return 'PMC · '
     if (s?.kind === 'pubmed') return 'PubMed · '
+    if (s?.kind === 'evidence_card') return '证据卡 · '
     if (s?.kind === 'kb') return '知识库 · '
     return ''
   }
@@ -143,6 +144,7 @@ export default function MessageBubble({
                 title={s.text ? String(s.text).slice(0, 120) : ''}
               >
                 [{i + 1}] {sourcePrefix(s)}{s.title || s.source || s.book || `来源 ${i + 1}`}
+                {s.kind === 'evidence_card' && (s.pmid || s.doi) ? ` · ${s.pmid ? `PMID ${s.pmid}` : `DOI ${s.doi}`}` : ''}
               </button>
             ))}
           </div>

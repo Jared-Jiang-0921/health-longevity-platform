@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
-import { streamConsultChat, fetchConsultSession, submitConsultFeedback, submitConsultEvalAudit, transcribeConsultAudio } from '../../lib/consultApi'
+import { streamConsultChat, fetchConsultSession, submitConsultFeedback, submitConsultEvalAudit, transcribeConsultAudio, fetchCheckedPrimaries } from '../../lib/consultApi'
 import { fetchConsultProfile } from '../../lib/consultProfile'
 import { questionRequestsPersonalProfile } from '../../../lib/consultProfileGate.js'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
-import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
+import { mergeCheckedPrimaries, presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
 import { isCrisisConsultMessage, recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
 import {
   blobToBase64,
@@ -65,6 +65,18 @@ function flattenStoredSources(raw) {
         text: s.text || '',
         chapter: s.chapter,
         page: s.page,
+      })
+    }
+  }
+  if (Array.isArray(raw.evidence)) {
+    for (const s of raw.evidence) {
+      list.push({
+        kind: 'evidence_card',
+        title: s.title || '',
+        text: s.text || '',
+        pmid: s.pmid || '',
+        doi: s.doi || '',
+        url: s.url || '',
       })
     }
   }
@@ -167,6 +179,11 @@ export default function ChatWindow({
   const [transcribing, setTranscribing] = useState(false)
   const canSpeech = useMemo(() => micSupported(), [])
   const isProfessional = entry === 'professional'
+  const [extraPrimaries, setExtraPrimaries] = useState([])
+  const checkedPrimaries = useMemo(
+    () => mergeCheckedPrimaries(extraPrimaries),
+    [extraPrimaries],
+  )
 
   function releaseMic() {
     window.clearTimeout(voiceTimerRef.current)
@@ -250,6 +267,21 @@ export default function ChatWindow({
   }
 
   useEffect(() => {
+    if (!isProfessional || !token) return undefined
+    let cancelled = false
+    fetchCheckedPrimaries(token)
+      .then((data) => {
+        if (cancelled) return
+        const items = Array.isArray(data?.items) ? data.items : []
+        setExtraPrimaries((prev) => (JSON.stringify(prev) === JSON.stringify(items) ? prev : items))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [isProfessional, token])
+
+  useEffect(() => {
     if (!isProfessional || sending) return undefined
     let cancelled = false
     const jobs = []
@@ -266,12 +298,13 @@ export default function ChatWindow({
     if (!jobs.length) return undefined
     ;(async () => {
       for (const job of jobs) {
-        const input = {
-          question: questionBefore(messages, job.index),
-          body: job.message.content,
-          candidates: job.message.sources || [],
-          lang,
-        }
+          const input = {
+            question: questionBefore(messages, job.index),
+            body: job.message.content,
+            candidates: job.message.sources || [],
+            lang,
+            checkedPrimaries,
+          }
         let result
         try {
           result = await presentProfessionalAnswerResolved(input)
@@ -287,7 +320,7 @@ export default function ChatWindow({
     return () => {
       cancelled = true
     }
-  }, [messages, lang, isProfessional, sending, sessionId])
+  }, [messages, lang, isProfessional, sending, sessionId, checkedPrimaries])
 
   async function sendMessage(raw, options = {}) {
     if (previewLocked) return
@@ -797,6 +830,7 @@ export default function ChatWindow({
               body: m.content || '',
               candidates: m.sources || [],
               lang,
+              checkedPrimaries,
             }))
             : null
           const view = gated ? professionalAnswerView(gated, { blocked: Boolean(m.blocked), lang }) : null

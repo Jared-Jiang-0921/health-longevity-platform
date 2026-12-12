@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { CHECKED_PRIMARIES, mergeCheckedPrimaries } from './consultCitationAudit.js'
 import {
   EVIDENCE_CARD_STATUSES,
   buildEvidenceCardPatch,
@@ -40,4 +41,17 @@ test('citation audit primaries stay untouched by the literature pages', () => {
   assert.match(checked, /30415629/)
   assert.match(checked, /30415637/)
   assert.equal(checked.includes('33284677'), false)
+})
+
+test('an added paper is recognized only when the answer names it', () => {
+  const merged = mergeCheckedPrimaries([{
+    pmid: '33284677',
+    doi: '10.1001/jama.2020.22114',
+    title: 'Later vitamin D trial',
+  }])
+  assert.equal(CHECKED_PRIMARIES.length, 2)
+  assert.equal(merged[0], CHECKED_PRIMARIES[0])
+  assert.equal(merged[1], CHECKED_PRIMARIES[1])
+  assert.equal(merged[2].when('维生素D有用吗', '这里没有编号'), false)
+  assert.equal(merged[2].when('问题', '正文写了 PMID 33284677'), true)
 })

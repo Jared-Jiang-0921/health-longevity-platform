@@ -9,7 +9,7 @@ import { sql } from '../../lib/db.js'
 import { createToken, getUserById, verifyPassword, verifyToken } from '../../lib/auth.js'
 import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
-import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
+import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText, mergeCheckedPrimaries } from '../../src/lib/consultCitationAudit.js'
 import { loadProfessionalConsultBody } from '../../lib/consultProfileGate.js'
 import { isCrisisConsultMessage, recordConsultAudit } from '../../src/lib/consultEvalRecord.js'
 
@@ -605,7 +605,25 @@ async function askConsult(token, args) {
   if (!text) return { isError: true, text: '咨询没有返回内容，请再试一次。' }
   const clipped = text.slice(0, 12000)
   const candidates = candidatesFromMeta(meta)
-  const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang: chatBody.lang })
+  let checkedPrimaries
+  try {
+    const extraRes = await fetch(`${CONSULT_UPSTREAM}/api/ai/checked-primaries`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+    })
+    if (extraRes.ok) {
+      const extra = await extraRes.json()
+      checkedPrimaries = mergeCheckedPrimaries(extra?.items)
+    }
+  } catch {
+    checkedPrimaries = undefined
+  }
+  const audited = await auditConsultAnswerResolved({
+    question,
+    body: clipped,
+    candidates,
+    lang: chatBody.lang,
+    checkedPrimaries,
+  })
   const retrievalError = meta?.rag?.error == null ? '' : String(meta.rag.error)
   recordConsultAudit({ audit: audited.audit, retrievalError })
   if (answerId && foundSession) {

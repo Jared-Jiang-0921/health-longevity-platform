@@ -36,12 +36,20 @@ export function buildEvidenceCardPatch(input) {
   if (status === 'active' || (status && !EVIDENCE_CARD_STATUSES.includes(status))) {
     throw fail('草稿不能标成生效')
   }
+  const enQuote = text(source.en_main_result_quote, 4000)
   const patch = {
     population: text(source.population, 2000),
     intervention: text(source.intervention, 2000),
     outcomes: text(source.outcomes, 2000),
     main_result_quote: text(source.main_result_quote, 4000),
     limitations: text(source.limitations, 2000),
+    en_title: text(source.en_title, 500),
+    en_population: text(source.en_population, 2000),
+    en_intervention: text(source.en_intervention, 2000),
+    en_outcomes: text(source.en_outcomes, 2000),
+    en_main_result_quote: enQuote,
+    en_limitations: text(source.en_limitations, 2000),
+    en_confirmed: source.en_confirmed === true && Boolean(enQuote),
   }
   if (status) patch.status = status
   return patch

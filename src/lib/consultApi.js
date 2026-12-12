@@ -343,6 +343,31 @@ export function updateEvidenceCard(headers, id, patch) {
   })
 }
 
+export function activateEvidenceCard(headers, id, body) {
+  return adminJson(headers, `/api/ai/admin/evidence-cards/${encodeURIComponent(id)}/activate`, {
+    method: 'POST',
+    body: JSON.stringify(body || {}),
+  })
+}
+
+export function withdrawEvidenceCard(headers, id, reason) {
+  return adminJson(headers, `/api/ai/admin/evidence-cards/${encodeURIComponent(id)}/withdraw`, {
+    method: 'POST',
+    body: JSON.stringify({ reason: reason || '' }),
+  })
+}
+
+export async function fetchCheckedPrimaries(token) {
+  const res = await fetch(aiUrl('/api/ai/checked-primaries'), {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+      'Cache-Control': 'no-cache',
+    },
+  })
+  return parseJsonRes(res)
+}
+
 export function transferImprovementItem(headers, id, body) {
   return adminJson(headers, `/api/ai/admin/improvement-items/${encodeURIComponent(id)}/transfer`, {
     method: 'POST',
