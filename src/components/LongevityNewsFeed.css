@@ -29,6 +29,14 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.ln-col-wrap {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
 .ln-col {
   flex: 0 0 auto;
   display: inline-flex;

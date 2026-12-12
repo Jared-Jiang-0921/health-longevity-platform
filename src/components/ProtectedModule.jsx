@@ -54,7 +54,10 @@ export default function ProtectedModule({ children }) {
   const allowed = canAccess(path, user?.level, { isGuest: !user })
   const required = getRequiredLevel(path)
 
-  if (allowed) return children
+  const normalized = path.replace(/\/$/, '') || '/'
+  // 咨询和课程列表对游客露出模块形状；对话、课程正文和播放页仍要登录。
+  const guestPreview = !user && (normalized === '/consult' || normalized === '/health-skills')
+  if (allowed || guestPreview) return children
 
   const isRisk = path === '/solutions/risk' || path.startsWith('/solutions/risk/')
   const isAging = path === '/solutions/aging' || path.startsWith('/solutions/aging/')

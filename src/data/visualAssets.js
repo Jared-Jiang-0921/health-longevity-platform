@@ -44,11 +44,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-ai-longevity-coach',
     aspectRatio: '16/9',
     alt: {
-      zh: '数字健康孪生与 AI 健康分析',
-      en: 'Digital health twin and AI health analysis',
+      zh: '一尊淡蓝色的人体玻璃像，表示数字健康孪生',
+      en: 'A pale blue glass figure standing in for a digital health twin',
     },
     prompt:
-      'Digital twin human body, AI health analysis, biomarker visualization, medical dashboard, clean blue white style, clinical technology, high-end SaaS design',
+      'Quiet still life, one frosted pale-blue glass human figure on a white background, no text, no charts, no interface',
   },
   'health-skills': {
     moduleId: 'health-skills',
@@ -56,11 +56,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-health-skills',
     aspectRatio: '16/9',
     alt: {
-      zh: '长寿知识图谱与神经学习网络',
-      en: 'Longevity knowledge graph and neural learning',
+      zh: '一本空白笔记和几颗相连的玻璃珠',
+      en: 'A blank notebook and a few linked glass beads',
     },
     prompt:
-      'Longevity knowledge graph, brain neural connections, learning system, scientific education, blue medical style, clean background',
+      'Quiet still life, an open blank notebook and pale-blue glass beads linked by a thin line, no text, no diagram labels',
   },
   'products-evidence': {
     moduleId: 'products',
@@ -68,11 +68,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-products-evidence',
     aspectRatio: '16/9',
     alt: {
-      zh: '循证医学研究与实验室数据可视化',
-      en: 'Evidence-based medicine research and lab data',
+      zh: '三只装有淡蓝液体的玻璃瓶和一本合上的笔记',
+      en: 'Three glass flasks of pale blue liquid and a closed notebook',
     },
     prompt:
-      'Evidence based medicine, research laboratory, clinical studies, scientific data visualization, white blue minimal design',
+      'Quiet laboratory still life, three glass flasks of pale blue liquid and a closed blank notebook, no people, no screens, no text',
   },
   'tcm-prevention': {
     moduleId: 'tcm-prevention',
@@ -80,11 +80,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-tcm-prevention',
     aspectRatio: '16/9',
     alt: {
-      zh: '现代化中医治未病与四季养生',
-      en: 'Modern TCM preventive care and seasonal wellness',
+      zh: '一杯青瓷茶、一片竹叶和一碟药材',
+      en: 'A celadon cup of tea, a bamboo leaf, and a dish of herbs',
     },
     prompt:
-      'Modern traditional Chinese medicine, preventive healthcare, four seasons wellness, meridian energy visualization, elegant ink wash elements, minimalist medical design, white and jade green palette, premium healthcare style',
+      'Quiet still life, a plain celadon teacup, one bamboo leaf, and a small dish of dried herbs, no writing, no seals',
   },
   'longevity-news': {
     moduleId: 'longevity-news',
@@ -92,11 +92,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-longevity-news',
     aspectRatio: '16/9',
     alt: {
-      zh: '前沿医学研究与顶刊突破',
-      en: 'Medical research breakthroughs and journal science',
+      zh: '一本空白期刊和一枚简单的分子模型',
+      en: 'A blank journal and a simple molecular model',
     },
     prompt:
-      'Medical research breakthrough, scientific journal visualization, future medicine, clinical innovation, clean editorial style',
+      'Quiet still life, a closed blank journal and a small blue molecular model, no masthead, no article text',
   },
   'translation-opportunities': {
     moduleId: 'translation-opportunities',
@@ -104,11 +104,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-translation-opportunities',
     aspectRatio: '16/9',
     alt: {
-      zh: '医疗健康创新与产业转化生态',
-      en: 'Healthcare innovation and industry ecosystem',
+      zh: '三张空白卡片和一支铅笔，表示栏目仍是计划',
+      en: 'Three blank cards and a pencil, for columns that are still a plan',
     },
     prompt:
-      'Healthcare innovation ecosystem, AI healthcare applications, industry transformation, modern business illustration, minimal medical technology design',
+      'Quiet still life, three blank white cards and one blue pencil, no writing, no people, no screens',
   },
 }
 

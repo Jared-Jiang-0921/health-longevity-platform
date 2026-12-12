@@ -13,11 +13,26 @@ export default function TranslationOpportunities() {
   return (
     <div className="page-translation-opportunities">
       <ModulePageHero path="/translation-opportunities" title={mod.title}>
-        <p className="module-page-hero-line">{mod.audience}</p>
+        <p className="module-page-hero-line">{mod.bannerLine}</p>
       </ModulePageHero>
 
       <section className="opportunities-header">
+        <p className="module-page-lead">{mod.audience}</p>
         <p className="opportunities-core">{mod.core}</p>
+
+        {isAdmin ? null : (
+          <section className="opportunities-plan" aria-labelledby="opportunities-plan-heading">
+            <h2 id="opportunities-plan-heading" className="opportunities-section-title">{mod.planTitle}</h2>
+            <ul>
+              {mod.columnRows.map((row) => (
+                <li key={row.column}>
+                  <span>{row.column}</span>
+                  <span className="opportunities-plan-status">{mod.planUnread}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {isAdmin ? (
           <>

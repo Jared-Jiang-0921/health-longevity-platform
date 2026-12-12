@@ -4,6 +4,7 @@
 const COPY = {
   zh: {
     title: '前沿医学资讯',
+    bannerLine: '摘要供阅读，不是论文结论。',
     lead:
       '精选经同行评审的文献与权威公开信息，也收录公众号解读。每条公开卡片都有独立网址，页上是标题、关键词和教育性摘要。只有标题的卡片是检索说明，不是论文结论。微信不允许转载全文，完整正文请打开来源页。',
     sourcesTitle: '内容来源（示例）',
@@ -29,6 +30,7 @@ const COPY = {
   },
   en: {
     title: 'Frontier Medical Insights',
+    bannerLine: 'A summary to read, not a conclusion.',
     lead:
       'Curated interpretation of peer-reviewed literature and authoritative public sources. Every public card has its own URL, with a title, keywords, and an educational abstract. A title-only card is an index note, not a paper’s conclusion. WeChat full text is not republished; open the source page for the original.',
     sourcesTitle: 'Sources (examples)',

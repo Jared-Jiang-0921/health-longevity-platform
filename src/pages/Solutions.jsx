@@ -17,6 +17,7 @@ const I18N = {
   zh: {
     langKey: 'zh',
     title: 'AI长寿方案师',
+    bannerLine: '先问卷，再评估，然后咨询。',
     lead: '先填写健康问卷，再按需要做风险评估或衰老评估，然后进入自我健康促进或专业咨询。',
     medicalDisclaimer: '本平台提供健康教育与辅助决策信息，不替代医生诊断、治疗和处方。',
     featuresTitle: '能力范围',
@@ -77,6 +78,7 @@ const I18N = {
   en: {
     langKey: 'en',
     title: 'AI Longevity Coach',
+    bannerLine: 'Questionnaire, assessment, then consult.',
     lead: 'Start with the health questionnaire, add a risk or aging assessment if you want one, then open self-care or professional consult.',
     medicalDisclaimer:
       'This platform provides health education and decision-support information only. It does not replace a physician’s diagnosis, treatment, or prescriptions.',
@@ -234,6 +236,7 @@ function withPublicCopy(lang) {
   const pub = getSolutionsPublicCopy(lang)
   return {
     ...(I18N[lang] || I18N.zh),
+    bannerLine: pub.bannerLine,
     lead: pub.lead,
     medicalDisclaimer: pub.medicalDisclaimer,
     consultSectionLead: pub.consultLead,
@@ -260,8 +263,9 @@ export default function Solutions() {
   return (
     <div className="page-solutions">
       <ModulePageHero path="/solutions" title={t.title}>
-        <p className="module-page-hero-line">{t.lead}</p>
+        <p className="module-page-hero-line">{t.bannerLine}</p>
       </ModulePageHero>
+      <p className="module-page-lead">{t.lead}</p>
 
       <aside className="solutions-disclaimer page-callout page-callout--warn" role="note">
         <p>{t.medicalDisclaimer}</p>

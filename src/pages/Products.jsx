@@ -36,11 +36,15 @@ export default function Products() {
   const catalogLoadError = lang === 'en'
     ? 'The product catalog did not load. Open this page again later.'
     : '商品目录暂时没有加载出来。请稍后再打开这一页。'
+  const catalogEmpty = lang === 'en'
+    ? 'Nothing is listed in this category yet.'
+    : '这一类还没有上架商品。'
   const chrome = productChrome(lang)
 
   const [activeCategory, setActiveCategory] = useState(PRODUCT_CATEGORIES[0]?.id || 'supplement')
   const [catalogItems, setCatalogItems] = useState([])
   const [catalogError, setCatalogError] = useState(false)
+  const [catalogReady, setCatalogReady] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -58,14 +62,17 @@ export default function Products() {
         if (!res.ok || !Array.isArray(data.items)) {
           setCatalogItems([])
           setCatalogError(true)
+          setCatalogReady(true)
           return
         }
         setCatalogError(false)
         setCatalogItems(data.items)
+        setCatalogReady(true)
       } catch {
         if (!cancelled) {
           setCatalogItems([])
           setCatalogError(true)
+          setCatalogReady(true)
         }
       }
     })()
@@ -132,8 +139,9 @@ export default function Products() {
   return (
     <div className="page-products">
       <ModulePageHero path="/products" title={ev.title}>
-        <p className="module-page-hero-line">{ev.lead}</p>
+        <p className="module-page-hero-line">{ev.bannerLine}</p>
       </ModulePageHero>
+      <p className="module-page-lead">{ev.lead}</p>
 
       <aside className="products-role-disclaimer page-callout page-callout--warn" role="note">
         <p>{ev.roleDisclaimer}</p>
@@ -156,6 +164,9 @@ export default function Products() {
       <section className="product-list">
         {catalogError ? (
           <p className="product-catalog-error" role="alert">{catalogLoadError}</p>
+        ) : null}
+        {!catalogError && catalogReady && mergedForCategory.length === 0 ? (
+          <p className="product-catalog-empty">{catalogEmpty}</p>
         ) : null}
         <div className="product-grid content-card-grid">
           {mergedForCategory.map((product) => {

@@ -4,10 +4,12 @@
 const COPY = {
   zh: {
     title: '转化应用机遇',
-    audience:
-      '面向创业者、投资人、研究者与企业团队。这一页说明以后怎样整理产业机会。',
+    bannerLine: '这一页说明以后怎样整理产业机会。',
+    audience: '面向创业者、投资人、研究者与企业团队。',
     core:
       '栏目仍是计划，包括产业趋势、技术转化、商业模式、产品假设和风险提示。现在没有可以阅读的条目。',
+    planTitle: '计划中的栏目',
+    planUnread: '还不能阅读',
     columnsTitle: '建议栏目（示例规划）',
     colColumn: '栏目',
     colContent: '内容',
@@ -26,10 +28,12 @@ const COPY = {
   },
   en: {
     title: 'Translation & Commercialization',
-    audience:
-      'For founders, investors, researchers, and enterprise teams. This page describes how industry opportunities will be organized.',
+    bannerLine: 'How opportunities will be organized.',
+    audience: 'For founders, investors, researchers, and enterprise teams.',
     core:
       'The columns are still a plan: industry trends, technology transfer, business models, product hypotheses, and risk notes. There are no entries to read yet.',
+    planTitle: 'Planned columns',
+    planUnread: 'Not open to read yet',
     columnsTitle: 'Suggested columns (planning sample)',
     colColumn: 'Column',
     colContent: 'Focus',

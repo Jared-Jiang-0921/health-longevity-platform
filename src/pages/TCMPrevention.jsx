@@ -134,14 +134,6 @@ export default function TCMPrevention() {
         <p className="module-page-hero-line">{mod.bannerLine2}</p>
       </ModulePageHero>
 
-      <section className="tcm-header">
-        <h2 className="tcm-page-title">{mod.title}</h2>
-        <p className="tcm-differentiation">{mod.differentiation}</p>
-        <p className="tcm-positioning page-callout">{mod.positioning}</p>
-      </section>
-
-      <TcmConsultCard mod={mod} user={user} loading={loading} />
-
       <section className="tcm-toolbar" aria-label={mod.constitution}>
         <div className="tcm-tabs" role="tablist">
           <button
@@ -638,6 +630,14 @@ export default function TCMPrevention() {
           </div>
         </section>
       )}
+
+      <section className="tcm-header">
+        <h2 className="tcm-page-title">{mod.title}</h2>
+        <p className="tcm-differentiation">{mod.differentiation}</p>
+        <p className="tcm-positioning page-callout">{mod.positioning}</p>
+      </section>
+
+      <TcmConsultCard mod={mod} user={user} loading={loading} />
 
       {isAdmin ? null : <ModuleAccessHint moduleKey="tcm-prevention" className="module-access-hint--page-end" />}
     </div>

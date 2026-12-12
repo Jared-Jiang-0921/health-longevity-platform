@@ -700,18 +700,51 @@ export default function Consult() {
   }
 
   if (!user || !token) {
+    const guestName = entry === 'tcm' ? t.tcmTitle : entry === 'professional' ? t.professional : t.general
+    const guestHint = entry === 'tcm'
+      ? t.modeHintTcm
+      : entry === 'professional'
+        ? t.modeHintProfessional
+        : t.modeHintGeneral
     return (
       <div className="page-consult">
+        <ModulePageHero path={entry === 'tcm' ? '/tcm-prevention' : '/consult'} title={entry === 'tcm' ? t.tcmTitle : t.title} />
         <aside className="consult-disclaimer page-callout page-callout--warn" role="note">
           <p>{disclaimer}</p>
         </aside>
-        <div className="consult-gate content-card content-card--padded">
-          <h1>{entry === 'tcm' ? t.tcmTitle : t.title}</h1>
-          <p>{t.needLogin}</p>
-          <div className="consult-gate-actions">
-            <Link to="/login" state={{ from: loginTarget }} className="btn-primary">{t.login}</Link>
-            <Link to={homePath}>{entry === 'tcm' ? t.backTcm : t.back}</Link>
-          </div>
+        <div className={`consult-layout ${entry === 'tcm' ? 'consult-layout--single' : ''}`}>
+          {entry === 'tcm' ? null : (
+            <div className="consult-mode-switch" role="group" aria-label={t.modeLabel}>
+              <button
+                type="button"
+                className={entry === 'general' ? 'is-active' : ''}
+                aria-pressed={entry === 'general'}
+                onClick={() => setEntry('general')}
+              >
+                {t.general}
+              </button>
+              <button
+                type="button"
+                className={entry === 'professional' ? 'is-active' : ''}
+                aria-pressed={entry === 'professional'}
+                onClick={() => setEntry('professional')}
+              >
+                <span>{t.professional}</span>
+                <small>{getMembershipLevelLabel('premium', lang)}</small>
+              </button>
+            </div>
+          )}
+          <p className="consult-mode-hint">{guestHint}</p>
+          <main className="consult-main">
+            <div className="consult-gate content-card content-card--padded">
+              <h1>{guestName}</h1>
+              <p>{t.needLogin}</p>
+              <div className="consult-gate-actions">
+                <Link to="/login" state={{ from: loginTarget }} className="btn-primary">{t.login}</Link>
+                <Link to={homePath}>{entry === 'tcm' ? t.backTcm : t.back}</Link>
+              </div>
+            </div>
+          </main>
         </div>
       </div>
     )

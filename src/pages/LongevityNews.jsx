@@ -18,8 +18,9 @@ export default function LongevityNews() {
   return (
     <div className="page-longevity-news">
       <ModulePageHero path="/longevity-news" title={mod.title}>
-        <p className="module-page-hero-line">{mod.lead}</p>
+        <p className="module-page-hero-line">{mod.bannerLine}</p>
       </ModulePageHero>
+      <p className="module-page-lead">{mod.lead}</p>
 
       <LongevityNewsFeed />
 

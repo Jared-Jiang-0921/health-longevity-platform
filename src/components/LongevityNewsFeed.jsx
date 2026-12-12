@@ -284,22 +284,23 @@ export default function LongevityNewsFeed() {
       <div className="ln-toolbar" aria-label={t.columns}>
         <div className="ln-cols" role="tablist" aria-label={t.columns}>
           {LONGEVITY_NEWS_COLUMNS.map((col) => (
-            <button
-              key={col.id}
-              type="button"
-              role="tab"
-              aria-selected={activeColumn === col.label}
-              className={`ln-col ${activeColumn === col.label ? 'is-active' : ''}`}
-              onClick={() => selectColumn(col.id)}
-            >
-              <span className="ln-col-name">{columnDisplayLabel(col, lang)}</span>
-              <span className="ln-col-count">{t.count(columnCounts[col.label] || 0)}</span>
+            <div key={col.id} className="ln-col-wrap" onClick={() => selectColumn(col.id)}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeColumn === col.label}
+                className={`ln-col ${activeColumn === col.label ? 'is-active' : ''}`}
+                onClick={() => selectColumn(col.id)}
+              >
+                <span className="ln-col-name">{columnDisplayLabel(col, lang)}</span>
+                <span className="ln-col-count">{t.count(columnCounts[col.label] || 0)}</span>
+              </button>
               {shouldShowMembershipBadge(col.requiredLevel) ? (
                 <span className={`membership-badge membership-${col.requiredLevel}`}>
                   {getMembershipLevelLabel(col.requiredLevel, lang)}
                 </span>
               ) : null}
-            </button>
+            </div>
           ))}
         </div>
       </div>

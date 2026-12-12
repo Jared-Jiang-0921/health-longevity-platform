@@ -9,6 +9,7 @@ import { MAGNESIUM_EVIDENCE_PATH } from './magnesiumEvidenceMeta.js'
 const COPY = {
   zh: {
     title: '长寿产品证据库',
+    bannerLine: '只梳理证据和监管信息。',
     lead:
       '本模块商业化潜力大，但在证据表述与合规上容易踩坑。我们只提供证据梳理、监管信息与购买决策辅助，不把任何商品包装为疾病治疗方案；列表中的条目仍可能更新，请以监管机构与厂商最新披露为准。',
     roleDisclaimer:
@@ -80,6 +81,7 @@ const COPY = {
   },
   en: {
     title: 'Longevity Product Evidence Library',
+    bannerLine: 'Evidence and regulatory notes only.',
     lead:
       'High commercial upside, but easy to mis-step on claims and compliance. This area focuses on evidence summaries, regulatory context, and purchase decision support—never packaging a SKU as a disease treatment plan. Entries may change; rely on regulators and manufacturers for the latest disclosures.',
     roleDisclaimer:

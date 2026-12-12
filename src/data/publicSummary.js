@@ -52,6 +52,7 @@ export function getSolutionsPublicCopy(lang) {
   const copy = {
     zh: {
       heading: 'AI长寿方案师',
+      bannerLine: '先问卷，再评估，然后咨询。',
       lead: '先填写健康问卷，再按需要做风险评估或衰老评估，然后进入自我健康促进或专业咨询。',
       medicalDisclaimer: SOLUTIONS_DISCLAIMER.zh,
       consultLead: '两种咨询分开使用，检索范围不同，不能互相替代。自我健康促进面向日常管理；专业咨询面向有医学背景的使用者。',
@@ -71,6 +72,7 @@ export function getSolutionsPublicCopy(lang) {
     },
     en: {
       heading: 'AI Longevity Coach',
+      bannerLine: 'Questionnaire, assessment, then consult.',
       lead: 'Start with the health questionnaire, add a risk or aging assessment if you want one, then open self-care or professional consult.',
       medicalDisclaimer: SOLUTIONS_DISCLAIMER.en,
       consultLead: 'These are separate consults with different sources. Self-care is for everyday health. Professional consult is for people with a medical background.',

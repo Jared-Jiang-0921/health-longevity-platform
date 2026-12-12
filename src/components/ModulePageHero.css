@@ -64,6 +64,14 @@
   margin-top: 0.35rem;
 }
 
+.module-page-lead {
+  margin: 0 0 var(--space-5);
+  max-width: 46rem;
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--color-text);
+}
+
 .module-page-hero .visually-hidden {
   position: absolute;
   width: 1px;

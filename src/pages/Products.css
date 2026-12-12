@@ -115,7 +115,8 @@
   margin-top: 1rem;
 }
 
-.product-catalog-error {
+.product-catalog-error,
+.product-catalog-empty {
   margin: 0 0 1rem;
   color: var(--color-text);
   font-size: 0.95rem;

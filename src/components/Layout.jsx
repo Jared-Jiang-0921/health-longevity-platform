@@ -56,6 +56,12 @@ const I18N = {
     footerAccount: '会员信息',
     footerOrg: '企业管理',
     footerAdmin: '站点管理',
+    footerTerms: '用户服务协议',
+    footerPrivacy: '隐私政策',
+    footerHealth: '健康与医疗免责声明',
+    footerSale: '销售条款',
+    footerHealthData: '健康信息与问卷说明',
+    footerCookies: 'Cookie 与类似技术说明',
   },
   en: {
     login: 'Login',
@@ -77,6 +83,12 @@ const I18N = {
     footerAccount: 'Account',
     footerOrg: 'Organization',
     footerAdmin: 'Admin',
+    footerTerms: 'Terms of Service',
+    footerPrivacy: 'Privacy Policy',
+    footerHealth: 'Health Disclaimer',
+    footerSale: 'Terms of Sale',
+    footerHealthData: 'Health Data Notice',
+    footerCookies: 'Cookie Notice',
   },
 }
 
@@ -202,17 +214,17 @@ export default function Layout({ children }) {
             <span className="footer-sep">·</span>
             <Link to="/methodology">{t.footerMethod}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/terms">Terms of Service</Link>
+            <Link to="/terms">{t.footerTerms}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/privacy">{t.footerPrivacy}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/disclaimer">Health Disclaimer</Link>
+            <Link to="/disclaimer">{t.footerHealth}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/legal/sale">Terms of Sale</Link>
+            <Link to="/legal/sale">{t.footerSale}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/legal/health-data">Health Data Notice</Link>
+            <Link to="/legal/health-data">{t.footerHealthData}</Link>
             <span className="footer-sep">·</span>
-            <Link to="/legal/cookies">Cookie Notice</Link>
+            <Link to="/legal/cookies">{t.footerCookies}</Link>
           </nav>
         </div>
       </footer>
