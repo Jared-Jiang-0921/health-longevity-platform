@@ -15,6 +15,7 @@ import {
   consultPdfPageCount,
   consultTransportErrorMessage,
   fileToAttachment,
+  imageFilesFromClipboard,
   withinTransportLimit,
 } from './consultAttachments.js'
 import {
@@ -115,6 +116,33 @@ test('allowlisted account can exceed image, PDF, Word, and TXT byte limits', () 
     attachmentByteLimitCode(file('big.jpg', 'image/jpeg', 80 * MB), { unlimitedDocBytes: true }),
     'attachTooLarge',
   )
+})
+
+test('pasted screenshots become image files and plain text stays text', () => {
+  const shot = new File([Uint8Array.from([1, 2, 3])], 'image.png', { type: 'image/png' })
+  const named = new File([Uint8Array.from([4])], 'report.jpg', { type: 'image/jpeg' })
+  const pasted = imageFilesFromClipboard({
+    items: [
+      { kind: 'string', type: 'text/plain', getAsFile: () => null },
+      { kind: 'file', type: 'image/png', getAsFile: () => shot },
+      { kind: 'file', type: 'image/jpeg', getAsFile: () => named },
+    ],
+    files: [shot, named],
+  })
+  assert.equal(pasted.length, 2)
+  assert.equal(pasted[0].name, 'pasted-image.png')
+  assert.equal(pasted[0].type, 'image/png')
+  assert.equal(pasted[1].name, 'report.jpg')
+  assert.equal(imageFilesFromClipboard({
+    items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
+    files: [],
+  }).length, 0)
+  const fromFilesOnly = imageFilesFromClipboard({
+    items: [],
+    files: [new File([Uint8Array.from([9])], '', { type: 'image/webp' })],
+  })
+  assert.equal(fromFilesOnly.length, 1)
+  assert.equal(fromFilesOnly[0].name, 'pasted-image.webp')
 })
 
 test('fileToAttachment keeps the old size error for other accounts and does not use it for the allowlist', async () => {

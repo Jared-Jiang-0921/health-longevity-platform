@@ -3,7 +3,7 @@ import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, submitConsultEvalAudit, transcribeConsultAudio, fetchCheckedPrimaries } from '../../lib/consultApi'
 import { fetchConsultProfile } from '../../lib/consultProfile'
 import { questionRequestsPersonalProfile } from '../../../lib/consultProfileGate.js'
-import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
+import { fetchConsultSources, findConsultUrls, partitionConsultLinks, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
 import { mergeCheckedPrimaries, presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
 import { isCrisisConsultMessage, recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
@@ -12,6 +12,7 @@ import {
   canAddAttachment,
   consultTransportErrorMessage,
   fileToAttachment,
+  imageFilesFromClipboard,
   withinTransportLimit,
   micSupported,
   pickRecorderMime,
@@ -175,8 +176,12 @@ export default function ChatWindow({
   const streamRef = useRef(null)
   const chunksRef = useRef([])
   const voiceTimerRef = useRef(0)
+  const voiceTickRef = useRef(0)
   const voiceBusyRef = useRef(false)
   const [transcribing, setTranscribing] = useState(false)
+  const [listeningLeft, setListeningLeft] = useState(45)
+  const [hintOpen, setHintOpen] = useState(false)
+  const SPEECH_SECONDS = 45
   const canSpeech = useMemo(() => micSupported(), [])
   const isProfessional = entry === 'professional'
   const [extraPrimaries, setExtraPrimaries] = useState([])
@@ -187,6 +192,8 @@ export default function ChatWindow({
 
   function releaseMic() {
     window.clearTimeout(voiceTimerRef.current)
+    window.clearInterval(voiceTickRef.current)
+    voiceTickRef.current = 0
     stopMediaStream(streamRef.current)
     streamRef.current = null
     recRef.current = null
@@ -196,6 +203,7 @@ export default function ChatWindow({
     abortRef.current?.abort()
     try { recRef.current?.stop() } catch { /* noop */ }
     window.clearTimeout(voiceTimerRef.current)
+    window.clearInterval(voiceTickRef.current)
     stopMediaStream(streamRef.current)
   }, [])
 
@@ -340,26 +348,25 @@ export default function ChatWindow({
       return
     }
     let linkSources = []
+    let unreadUrls = []
     if (foundLinks.urls.length) {
       setError('')
       setSending(true)
       try {
         const data = await fetchConsultSources(token, { urls: foundLinks.urls, question: text })
         const sources = Array.isArray(data?.sources) ? data.sources : []
-        const bad = sources.filter((item) => !item?.ok || !item?.text)
-        if (bad.length || sources.length !== foundLinks.urls.length) {
-          setSending(false)
-          setError(bad.map((item) => consultLinkMessage(item?.code, copy)).filter(Boolean).join('\n') || copy.linkFail || copy.sendFail)
-          return
-        }
-        linkSources = sources
+        const split = partitionConsultLinks(foundLinks.urls, sources)
+        linkSources = split.ok
+        unreadUrls = split.unread
       } catch (err) {
         setSending(false)
         setError(consultLinkMessage(err?.code, copy) || copy.linkFail || copy.sendFail)
         return
       }
     }
-    setError('')
+    setError(unreadUrls.length
+      ? unreadUrls.map((url) => `${url} ${copy.linkUnread || copy.linkFail || ''}`.trim()).join('\n')
+      : '')
     setSending(true)
     if (!continuing) setMessages((prev) => [...prev, {
       role: 'user',
@@ -417,6 +424,7 @@ export default function ChatWindow({
         useHealthProfile: attachProfile,
         attachments: toApiAttachments(pending),
         linkSources,
+        unreadUrls,
         crisisContinue: continuing,
         crisisMessageId: options.crisisUserMessageId || '',
         signal: ac.signal,
@@ -608,9 +616,7 @@ export default function ChatWindow({
     abortRef.current?.abort()
   }
 
-  async function onPickFiles(e) {
-    const files = Array.from(e.target.files || [])
-    e.target.value = ''
+  async function addAttachmentFiles(files) {
     if (!files.length || sending || attaching) return
     setAttaching(true)
     setError('')
@@ -658,6 +664,30 @@ export default function ChatWindow({
     } finally {
       setAttaching(false)
     }
+  }
+
+  async function onPickFiles(e) {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    await addAttachmentFiles(files)
+  }
+
+  function onPasteInput(e) {
+    const images = imageFilesFromClipboard(e.clipboardData)
+    if (!images.length || sending || attaching || !token || loadingHistory || quotaBlocked) return
+    e.preventDefault()
+    const text = String(e.clipboardData.getData?.('text/plain') || '')
+    if (text) {
+      const el = inputRef.current
+      if (el && e.target === el) {
+        const start = el.selectionStart ?? input.length
+        const end = el.selectionEnd ?? input.length
+        setInput(`${input.slice(0, start)}${text}${input.slice(end)}`)
+      } else {
+        setInput((prev) => `${prev}${prev && !/[ \n]$/.test(prev) ? ' ' : ''}${text}`)
+      }
+    }
+    addAttachmentFiles(images)
   }
 
   function appendTranscript(text) {
@@ -755,10 +785,16 @@ export default function ChatWindow({
         rec.start()
       }
       setListening(true)
+      setListeningLeft(SPEECH_SECONDS)
       setError('')
+      const startedAt = Date.now()
+      voiceTickRef.current = window.setInterval(() => {
+        const left = Math.max(0, SPEECH_SECONDS - Math.round((Date.now() - startedAt) / 1000))
+        setListeningLeft(left)
+      }, 250)
       voiceTimerRef.current = window.setTimeout(() => {
         try { rec.stop() } catch { /* noop */ }
-      }, 45000)
+      }, SPEECH_SECONDS * 1000)
     } catch (err) {
       releaseMic()
       setListening(false)
@@ -906,7 +942,7 @@ export default function ChatWindow({
 
       {error ? <p className="chat-error" role="alert">{error}</p> : null}
 
-      <form className="chat-composer" onSubmit={onSubmit}>
+      <form className="chat-composer" onSubmit={onSubmit} onPaste={onPasteInput}>
         <div className="chat-mode-bar" role="group" aria-label={copy.modeLabel || 'mode'}>
           <p>
             <strong>{copy.composerModeNow || '当前模式'}：{copy.modeName || ''}</strong>
@@ -994,7 +1030,37 @@ export default function ChatWindow({
             ))}
           </ul>
         ) : null}
-        <p className="chat-attach-hint">{quotaBlocked ? (copy.quotaExceeded || copy.attachHint) : copy.attachHint}</p>
+        <p className="chat-attach-hint" role="status">
+          {listening ? (
+            <>
+              {copy.speechLive || copy.speechListening}
+              {' '}
+              {typeof copy.speechLeft === 'function' ? copy.speechLeft(listeningLeft) : ''}
+            </>
+          ) : transcribing ? (
+            copy.speechTranscribing || '…'
+          ) : quotaBlocked ? (
+            copy.quotaExceeded || copy.attachHint
+          ) : (
+            <>
+              {copy.attachHintShort || copy.attachHint}
+              {copy.attachHint ? (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    className="chat-hint-toggle"
+                    aria-expanded={hintOpen}
+                    onClick={() => setHintOpen((open) => !open)}
+                  >
+                    {hintOpen ? (copy.attachHintHide || '收起') : (copy.attachHintMore || '详细限制')}
+                  </button>
+                  {hintOpen ? <span className="chat-hint-detail">{copy.attachHint}</span> : null}
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
         <div className="chat-compose-row">
           <input
             ref={fileRef}
@@ -1021,9 +1087,9 @@ export default function ChatWindow({
             aria-label={copy.speechHint || copy.speech || 'voice'}
           >
             {transcribing
-              ? (copy.speechTranscribing || '…')
+              ? (copy.speechWorking || '…')
               : listening
-                ? (copy.speechListening || '…')
+                ? (copy.speechStop || '停止')
                 : (copy.speech || '语音')}
           </button>
           <textarea

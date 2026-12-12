@@ -1,6 +1,6 @@
-import { findConsultUrls } from '../../lib/consultLinkText.js'
+import { findConsultUrls, partitionConsultLinks } from '../../lib/consultLinkText.js'
 
-export { findConsultUrls }
+export { findConsultUrls, partitionConsultLinks }
 
 const CODE_KEY = {
   BLOCKED_ADDRESS: 'linkUnsafe',

@@ -357,6 +357,50 @@ function isImageFile(type, ext) {
   return IMAGE_MIME.has(type) || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)
 }
 
+function pastedImageExt(type) {
+  if (type === 'image/jpeg' || type === 'image/jpg') return 'jpg'
+  if (type === 'image/webp') return 'webp'
+  if (type === 'image/gif') return 'gif'
+  if (type === 'image/heic') return 'heic'
+  if (type === 'image/heif') return 'heif'
+  return 'png'
+}
+
+function namePastedImage(file, index) {
+  const type = String(file?.type || 'image/png').toLowerCase()
+  const raw = String(file?.name || '').trim()
+  const generic = !raw || /^(image|blob|clipboard)(\.(png|jpe?g|webp|gif|heic|heif))?$/i.test(raw)
+  if (!generic && extOf(raw)) return file
+  const ext = pastedImageExt(type)
+  const name = index === 0 ? `pasted-image.${ext}` : `pasted-image-${index + 1}.${ext}`
+  return new File([file], name, { type: type || 'image/png', lastModified: file?.lastModified || Date.now() })
+}
+
+/**
+ * 从粘贴板取出图片。纯文字粘贴返回空数组，方便输入框继续走原来的文字粘贴。
+ * 同一张图如果同时出现在 items 和 files 里，只保留一次。
+ */
+export function imageFilesFromClipboard(data) {
+  const found = []
+  const items = data?.items ? Array.from(data.items) : []
+  for (const item of items) {
+    if (item?.kind && item.kind !== 'file') continue
+    const type = String(item?.type || '').toLowerCase()
+    if (type && !type.startsWith('image/')) continue
+    const file = typeof item.getAsFile === 'function' ? item.getAsFile() : null
+    if (!file) continue
+    const fileType = String(file.type || type).toLowerCase()
+    if (!fileType.startsWith('image/')) continue
+    found.push(file)
+  }
+  if (!found.length && data?.files) {
+    for (const file of Array.from(data.files)) {
+      if (String(file?.type || '').toLowerCase().startsWith('image/')) found.push(file)
+    }
+  }
+  return found.map((file, index) => namePastedImage(file, index))
+}
+
 function isPdfFile(type, ext) {
   return ext === 'pdf' || type === 'application/pdf'
 }
