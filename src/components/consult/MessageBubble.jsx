@@ -31,6 +31,7 @@ export default function MessageBubble({
   auditKnownLabel,
   auditUnknownLabel,
   auditUnknown,
+  checkingLabel,
   downvoted,
   canDownvote,
   onDownvote,
@@ -127,6 +128,7 @@ export default function MessageBubble({
                 onCite={(n, src) => setOpenCite({ n, src })}
               />
             ) : null}
+            {checkingLabel ? <p className="msg-checking" role="status">{checkingLabel}</p> : null}
           </>
         )}
         {!isUser && showStatus && sourcesError ? (

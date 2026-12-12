@@ -10,6 +10,7 @@ import { fetchConsultSessions, deleteConsultSession, renameConsultSession, fetch
 import ChatWindow from '../components/consult/ChatWindow'
 import { consultAttachmentPolicy } from '../lib/consultUploadAllowlist'
 import SessionList from '../components/consult/SessionList'
+import { sessionsToClear } from '../lib/consultSessionList'
 import ModulePageHero from '../components/ModulePageHero'
 import './Consult.css'
 
@@ -61,6 +62,7 @@ const COPY = {
     sending: '发送中…',
     stop: '停止',
     thinking: '正在检索知识库并生成回答…',
+    checkingCites: '正在核对引用',
     sendFail: '发送失败，请稍后重试。',
     networkFail: '网络连接中断，请再试一次。',
     timeout: '等待超时，请再试一次。',
@@ -99,7 +101,9 @@ const COPY = {
     loadFail: '会话加载失败。',
     untitled: '未命名对话',
     clearAll: '清空',
-    clearConfirm: '确定清空全部会话吗？此操作不可恢复。',
+    clearConfirm: (name) => `确定清空「${name}」的会话吗？其它类型的会话会保留。此操作不可恢复。`,
+    kindProfessional: '专业',
+    kindGeneral: '自我',
     deleteSession: '删除',
     deleteConfirm: '确定删除这条会话吗？此操作不可恢复。',
     renameSession: '重命名',
@@ -216,6 +220,7 @@ const COPY = {
     sending: 'Sending…',
     stop: 'Stop',
     thinking: 'Searching knowledge base and drafting a reply…',
+    checkingCites: 'Checking citations',
     sendFail: 'Failed to send. Please try again.',
     networkFail: 'The connection was interrupted. Please try again.',
     timeout: 'Timed out. Please try again.',
@@ -254,7 +259,9 @@ const COPY = {
     loadFail: 'Could not load this chat.',
     untitled: 'Untitled chat',
     clearAll: 'Clear',
-    clearConfirm: 'Clear all chats? This cannot be undone.',
+    clearConfirm: (name) => `Clear “${name}” chats? Other consult types stay. This cannot be undone.`,
+    kindProfessional: 'Professional',
+    kindGeneral: 'Self-care',
     deleteSession: 'Delete',
     deleteConfirm: 'Delete this chat? This cannot be undone.',
     renameSession: 'Rename',
@@ -486,6 +493,7 @@ export default function Consult() {
       sending: t.sending,
       stop: t.stop,
       thinking: t.thinking,
+      checkingCites: t.checkingCites,
       sendFail: t.sendFail,
       networkFail: t.networkFail,
       timeout: t.timeout,
@@ -627,9 +635,10 @@ export default function Consult() {
   }
 
   async function clearAllSessions() {
-    const rows = visibleSessions
+    const rows = sessionsToClear(visibleSessions, entry)
     if (!token || !rows.length || clearing) return
-    if (!window.confirm(t.clearConfirm)) return
+    const modeName = entry === 'tcm' ? t.tcmTitle : entry === 'professional' ? t.professional : t.general
+    if (!window.confirm(t.clearConfirm(modeName))) return
     setClearing(true)
     try {
       for (const row of rows) {
@@ -638,7 +647,7 @@ export default function Consult() {
       const drop = new Set(rows.map((row) => row.id))
       setSessions((prev) => prev.filter((row) => !drop.has(row.id)))
       setSessionsStatus('ready')
-      newChat()
+      if (drop.has(sessionId)) newChat()
     } catch {
       setSessionsStatus('error')
     } finally {
@@ -767,13 +776,16 @@ export default function Consult() {
               untitled: t.untitled,
               clearAll: t.clearAll,
               clearing: t.clearing,
+              kindProfessional: t.kindProfessional,
+              kindGeneral: t.kindGeneral,
               deleteSession: t.deleteSession,
               renameSession: t.renameSession,
               retentionNote: t.retentionNote,
             }}
             onOpen={openSession}
             onNew={newChat}
-            onClear={clearAllSessions}
+            showKind={entry !== 'tcm'}
+            onClear={sessionsToClear(visibleSessions, entry).length ? clearAllSessions : undefined}
             onDelete={deleteOneSession}
             onRename={renameOneSession}
             clearing={clearing}

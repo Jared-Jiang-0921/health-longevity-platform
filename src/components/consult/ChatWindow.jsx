@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
 import { streamConsultChat, fetchConsultSession, submitConsultFeedback, submitConsultEvalAudit, transcribeConsultAudio, fetchCheckedPrimaries } from '../../lib/consultApi'
+import { emptyConsultLitFlags, loadConsultLitFlags, saveConsultLitFlags } from '../../lib/consultLitFlags'
 import { fetchConsultProfile } from '../../lib/consultProfile'
 import { questionRequestsPersonalProfile } from '../../../lib/consultProfileGate.js'
 import { fetchConsultSources, findConsultUrls, partitionConsultLinks, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
 import { mergeCheckedPrimaries, presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
+import { showProfessionalCiteCheck } from '../../lib/consultCiteCheck'
 import { isCrisisConsultMessage, recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
 import {
   blobToBase64,
@@ -151,9 +153,12 @@ export default function ChatWindow({
   const [messages, setMessages] = useState(() => (Array.isArray(seedMessages) ? seedMessages : []))
   const [input, setInput] = useState('')
   const [sessionId, setSessionId] = useState(sessionIdProp || null)
-  const [usePubmed, setUsePubmed] = useState(false)
-  const [useCochrane, setUseCochrane] = useState(false)
-  const [useEuropePmc, setUseEuropePmc] = useState(false)
+  const [litSeed] = useState(() => (
+    entry === 'professional' ? loadConsultLitFlags(sessionIdProp) : emptyConsultLitFlags()
+  ))
+  const [usePubmed, setUsePubmed] = useState(litSeed.pubmed)
+  const [useCochrane, setUseCochrane] = useState(litSeed.cochrane)
+  const [useEuropePmc, setUseEuropePmc] = useState(litSeed.europepmc)
   const [sending, setSending] = useState(false)
   const [loadingHistory, setLoadingHistory] = useState(Boolean(sessionIdProp))
   const [error, setError] = useState('')
@@ -171,6 +176,7 @@ export default function ChatWindow({
   const resolvedRef = useRef(new Map())
   const pendingEvalRef = useRef(new Set())
   const recordedEvalRef = useRef(new Set())
+  const citeCheckRef = useRef(false)
   const [auditTick, setAuditTick] = useState(0)
   const recRef = useRef(null)
   const streamRef = useRef(null)
@@ -214,6 +220,15 @@ export default function ChatWindow({
       setUseEuropePmc(false)
     }
   }, [isProfessional])
+
+  useEffect(() => {
+    if (!isProfessional || !sessionId) return
+    saveConsultLitFlags(sessionId, {
+      pubmed: usePubmed,
+      cochrane: useCochrane,
+      europepmc: useEuropePmc,
+    })
+  }, [isProfessional, sessionId, usePubmed, useCochrane, useEuropePmc])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -389,6 +404,7 @@ export default function ChatWindow({
 
     let assistant = ''
     let pendingSources = []
+    let sawCrisis = false
     setMessages((prev) => [...prev, { role: 'assistant', content: '', sources: [] }])
 
     const ac = new AbortController()
@@ -473,6 +489,7 @@ export default function ChatWindow({
             return next
           })
           if (meta.crisis) {
+            sawCrisis = true
             setMessages((prev) => {
               const next = [...prev]
               const last = next[next.length - 1]
@@ -575,6 +592,7 @@ export default function ChatWindow({
       }
     } finally {
       clearTimeout(timer)
+      citeCheckRef.current = Boolean(isProfessional && !sawCrisis && String(assistant || '').trim())
       setSending(false)
       abortRef.current = null
       if (isProfessional) {
@@ -859,8 +877,18 @@ export default function ChatWindow({
           const crisisReply = isCrisisConsultMessage(m)
           const signature = m.role === 'assistant' && !crisisReply ? auditSignature(messages, i, lang, sessionId) : ''
           const resolved = signature && auditTick >= 0 ? resolvedRef.current.get(signature) : null
+          const checking = showProfessionalCiteCheck({
+            armed: citeCheckRef.current,
+            last: i === messages.length - 1,
+            professional: isProfessional && m.role === 'assistant',
+            streaming,
+            crisis: crisisReply,
+            content: m.content,
+            resolved,
+          })
           // 已知 / 未知只用于专业咨询。自我健康促进和中医不跑这层文献结构。危机求助信息不审计。
-          const gated = m.role === 'assistant' && isProfessional && !streaming && !crisisReply
+          // 刚生成完的这一条先保持原文，等核对结束后再换成已知 / 未知。
+          const gated = !checking && m.role === 'assistant' && isProfessional && !streaming && !crisisReply
             ? (resolved || presentProfessionalAnswer({
               question: questionBefore(messages, i),
               body: m.content || '',
@@ -883,18 +911,19 @@ export default function ChatWindow({
             key={`${m.role}-${i}`}
             role={m.role}
             content={view ? view.known : (gated ? gated.content : m.content)}
+            checkingLabel={checking ? (copy.checkingCites || '正在核对引用') : ''}
             auditKnownLabel={view?.knownHeading || ''}
             auditUnknownLabel={view?.unknownHeading || ''}
             auditUnknown={view?.unknown || []}
             attachments={m.attachments}
-            sources={streaming ? [] : (gated ? gated.sources : (m.sources || []))}
+            sources={streaming || checking ? [] : (gated ? gated.sources : (m.sources || []))}
             relatedReading={gated ? gated.relatedReading : []}
             relatedLabel={copy.relatedReading}
             relatedNote={copy.relatedReadingNote}
             sourcesLabel={copy.sources}
             sourcesEmpty={notices.sourcesEmpty}
             sourcesError={notices.sourcesError}
-            exportable={m.role === 'assistant' && Boolean(m.content) && !(sending && i === messages.length - 1)}
+            exportable={m.role === 'assistant' && Boolean(m.content) && !checking && !(sending && i === messages.length - 1)}
             downloadLabel={copy.downloadWord}
             downloadBusy={copy.downloadBusy}
             downloadFail={copy.downloadFail}
@@ -913,7 +942,7 @@ export default function ChatWindow({
             filePrefix={copy.filePrefix}
             messageId={m.id}
             downvoted={Boolean(m.downvoted)}
-            canDownvote={!crisisReply && m.role === 'assistant' && Boolean(m.id) && Boolean(m.content) && !(sending && i === messages.length - 1)}
+            canDownvote={!checking && !crisisReply && m.role === 'assistant' && Boolean(m.id) && Boolean(m.content) && !(sending && i === messages.length - 1)}
             onDownvote={(id, reason) => sendFeedback(id, reason, 'down')}
             onHelpful={(id) => sendFeedback(id, '', 'up')}
             crisis={crisisReply}
@@ -943,16 +972,8 @@ export default function ChatWindow({
       {error ? <p className="chat-error" role="alert">{error}</p> : null}
 
       <form className="chat-composer" onSubmit={onSubmit} onPaste={onPasteInput}>
+        {copy.sessionModeNote || (entry !== 'tcm' && onSelectEntry) ? (
         <div className="chat-mode-bar" role="group" aria-label={copy.modeLabel || 'mode'}>
-          <p>
-            <strong>{copy.composerModeNow || '当前模式'}：{copy.modeName || ''}</strong>
-            {' '}
-            {entry === 'professional'
-              ? (copy.composerSourcesHere || '')
-              : entry === 'tcm'
-                ? (copy.composerTcmSources || '')
-                : (copy.composerSourcesOff || '')}
-          </p>
           {copy.sessionModeNote ? <p className="chat-mode-session">{copy.sessionModeNote}</p> : null}
           {entry !== 'tcm' && onSelectEntry ? (
             <button
@@ -966,6 +987,7 @@ export default function ChatWindow({
             </button>
           ) : null}
         </div>
+        ) : null}
         {isProfessional ? (
         <div className="chat-toggles">
           <label className={`chat-toggle ${usePubmed ? 'is-on' : ''}`}>
@@ -974,12 +996,12 @@ export default function ChatWindow({
               checked={usePubmed}
               disabled={sending}
               onChange={(e) => setUsePubmed(e.target.checked)}
-              aria-label={copy.pubmed || 'PubMed'}
+              aria-label={[copy.pubmed, copy.pubmedHint].filter(Boolean).join(lang === 'en' ? '. ' : '。') || 'PubMed'}
+              title={copy.pubmedHint || ''}
             />
             <span className="chat-toggle-track" aria-hidden="true" />
             <span className="chat-toggle-text">
               <strong>{copy.pubmed || 'PubMed'}</strong>
-              {copy.pubmedHint ? <small>{copy.pubmedHint}</small> : null}
             </span>
           </label>
           <label className={`chat-toggle ${useCochrane ? 'is-on' : ''}`}>
@@ -988,12 +1010,12 @@ export default function ChatWindow({
               checked={useCochrane}
               disabled={sending}
               onChange={(e) => setUseCochrane(e.target.checked)}
-              aria-label={copy.cochrane || 'Cochrane'}
+              aria-label={[copy.cochrane, copy.cochraneHint].filter(Boolean).join(lang === 'en' ? '. ' : '。') || 'Cochrane'}
+              title={copy.cochraneHint || ''}
             />
             <span className="chat-toggle-track" aria-hidden="true" />
             <span className="chat-toggle-text">
               <strong>{copy.cochrane || 'Cochrane'}</strong>
-              {copy.cochraneHint ? <small>{copy.cochraneHint}</small> : null}
             </span>
           </label>
           <label className={`chat-toggle ${useEuropePmc ? 'is-on' : ''}`}>
@@ -1002,12 +1024,12 @@ export default function ChatWindow({
               checked={useEuropePmc}
               disabled={sending}
               onChange={(e) => setUseEuropePmc(e.target.checked)}
-              aria-label={copy.europepmc || 'Europe PMC'}
+              aria-label={[copy.europepmc, copy.europepmcHint].filter(Boolean).join(lang === 'en' ? '. ' : '。') || 'Europe PMC'}
+              title={copy.europepmcHint || ''}
             />
             <span className="chat-toggle-track" aria-hidden="true" />
             <span className="chat-toggle-text">
               <strong>{copy.europepmc || 'Europe PMC'}</strong>
-              {copy.europepmcHint ? <small>{copy.europepmcHint}</small> : null}
             </span>
           </label>
         </div>

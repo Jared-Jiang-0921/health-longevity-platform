@@ -404,8 +404,25 @@
 }
 
 .consult-session-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
   font-size: 0.7rem;
   color: var(--color-text-muted, #667);
+}
+
+.consult-session-kind {
+  flex: 0 0 auto;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  line-height: 1.45;
+}
+
+.consult-session-kind--professional {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .consult-profile-banner {
@@ -942,7 +959,7 @@
 
 .chat-toggle {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.55rem;
   cursor: pointer;
   user-select: none;
@@ -1004,9 +1021,10 @@
   font-weight: 600;
 }
 
-.chat-toggle-text small {
-  font-size: 0.75rem;
+.msg-checking {
+  margin: 0.55rem 0 0;
   color: var(--color-text-muted);
+  font-size: 0.85rem;
 }
 
 .chat-compose-row {

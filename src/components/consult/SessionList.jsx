@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { consultSessionKind } from '../../lib/consultSessionList'
 
 function formatWhen(iso, lang) {
   const d = new Date(iso)
@@ -25,6 +26,7 @@ export default function SessionList({
   onDelete,
   onRename,
   clearing,
+  showKind = false,
 }) {
   const [editingId, setEditingId] = useState(null)
   const [draft, setDraft] = useState('')
@@ -139,7 +141,12 @@ export default function SessionList({
                   >
                     <span className="consult-session-title">{title}</span>
                     <span className="consult-session-meta">
-                      {formatWhen(row.updated_at || row.created_at, lang)}
+                      {showKind ? (
+                        <span className={`consult-session-kind consult-session-kind--${consultSessionKind(row)}`}>
+                          {consultSessionKind(row) === 'professional' ? copy.kindProfessional : copy.kindGeneral}
+                        </span>
+                      ) : null}
+                      <span>{formatWhen(row.updated_at || row.created_at, lang)}</span>
                     </span>
                   </button>
                 )}
