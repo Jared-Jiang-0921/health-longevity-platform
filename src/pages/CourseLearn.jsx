@@ -11,6 +11,7 @@ import { getMembershipLevelLabel } from '../i18n/terms'
 import { hasLevelAccess, shouldShowMembershipBadge } from '../data/membership'
 import ContentLockNotice from '../components/ContentLockNotice'
 import ModuleAccessHint from '../components/ModuleAccessHint'
+import { isUnreplacedDemoLesson, learnPlaylist } from '../lib/coursePlaylist'
 import { moduleAssetUrl } from '../lib/moduleAssetUrl'
 import '../styles/membership-badge.css'
 import './CourseLearn.css'
@@ -19,8 +20,8 @@ export default function CourseLearn() {
   const { lang } = useLocale()
   const ui = getUi(lang)
   const t = {
-    zh: { nf: '未找到该课程', backList: '返回课程列表', backDetail: '返回课程详情', modules: '课程模块', back: '返回课程详情', noVideo: '未配置视频地址（请在课程数据中为该课时设置 videoUrl 或 embedUrl）。', duration: '时长：', notSupport: '您的浏览器不支持视频播放。' },
-    en: { nf: 'Course not found', backList: 'Back to list', backDetail: 'Back to details', modules: 'Modules', back: 'Back to details', noVideo: 'No video URL configured (set videoUrl or embedUrl in course data).', duration: 'Duration: ', notSupport: 'Your browser does not support video playback.' },
+    zh: { nf: '未找到该课程', backList: '返回课程列表', backDetail: '返回课程详情', modules: '课程模块', back: '返回课程详情', noVideo: '未配置视频地址（请在课程数据中为该课时设置 videoUrl 或 embedUrl）。', duration: '时长：', notSupport: '您的浏览器不支持视频播放。', demoPending: '正式视频接上之后，才会出现在这里。' },
+    en: { nf: 'Course not found', backList: 'Back to list', backDetail: 'Back to details', modules: 'Modules', back: 'Back to details', noVideo: 'No video URL configured (set videoUrl or embedUrl in course data).', duration: 'Duration: ', notSupport: 'Your browser does not support video playback.', demoPending: 'This lesson will show here after a real video is in place.' },
   }[lang || 'zh']
   const { id } = useParams()
   const course = getCourseById(id)
@@ -57,10 +58,11 @@ export default function CourseLearn() {
   }, [uploads, course, getToken])
 
   const playlist = useMemo(
-    () => [...modules.map((m) => ({ ...m, fromUpload: false })), ...extraLessons],
+    () => learnPlaylist(modules, extraLessons),
     [modules, extraLessons],
   )
-  const activeModule = playlist[Math.min(activeIndex, Math.max(playlist.length - 1, 0))]
+  const activeSafe = playlist.length ? Math.min(activeIndex, playlist.length - 1) : 0
+  const activeModule = playlist[activeSafe]
   const shownActive = !activeModule || activeModule.fromUpload
     ? activeModule
     : { ...activeModule, ...moduleDisplay(activeModule, lang) }
@@ -216,9 +218,10 @@ export default function CourseLearn() {
   }
 
   if (!modulesLoading && playlist.length === 0) {
+    const waitingForRealVideo = modules.some((lesson) => isUnreplacedDemoLesson(lesson))
     return (
       <div className="page-content">
-        <p>{ui.noData}</p>
+        <p>{waitingForRealVideo ? t.demoPending : ui.noData}</p>
         <Link to={`/health-skills/${id}`}>{t.backDetail}</Link>
       </div>
     )
@@ -244,10 +247,10 @@ export default function CourseLearn() {
             {playlist.map((mod, idx) => {
               const shown = mod.fromUpload ? mod : { ...mod, ...moduleDisplay(mod, lang) }
               return (
-              <li key={mod.fromUpload ? `up-${idx}` : idx}>
+              <li key={mod.fromUpload ? `up-${idx}` : `mod-${mod.sourceIndex}`}>
                 <button
                   type="button"
-                  className={idx === activeIndex ? 'active' : ''}
+                  className={idx === activeSafe ? 'active' : ''}
                   onClick={() => setActiveIndex(idx)}
                 >
                   <span className="module-type">{mod.type === 'video' ? '▶' : '📄'}</span>
@@ -256,10 +259,10 @@ export default function CourseLearn() {
                 </button>
                 {isAdmin && !mod.fromUpload ? (
                   <div className="module-admin-actions">
-                    <button type="button" onClick={() => startEditModule(idx)}>
+                    <button type="button" onClick={() => startEditModule(mod.sourceIndex)}>
                       {lang === 'en' ? 'Edit' : '编辑'}
                     </button>
-                    <button type="button" onClick={() => removeModule(idx)} disabled={modulesSaving}>
+                    <button type="button" onClick={() => removeModule(mod.sourceIndex)} disabled={modulesSaving}>
                       {lang === 'en' ? 'Delete' : '删除'}
                     </button>
                   </div>

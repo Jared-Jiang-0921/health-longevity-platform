@@ -5,9 +5,9 @@ const COPY = {
   zh: {
     title: '转化应用机遇',
     audience:
-      '面向创业者、投资人、研究者与企业团队：把前沿长寿与健康研究「翻译」为可评估的商业机会，而非只做泛科普。',
+      '面向创业者、投资人、研究者与企业团队。这一页说明以后怎样整理产业机会。',
     core:
-      '本模块强调「研究—产品—市场」链条：从论文、指南与临床需求中提炼可落地的技术、产品与服务形态，并提示监管、证据与获客等关键风险。',
+      '栏目仍是计划，包括产业趋势、技术转化、商业模式、产品假设和风险提示。现在没有可以阅读的条目。',
     columnsTitle: '建议栏目（示例规划）',
     colColumn: '栏目',
     colContent: '内容',
@@ -27,9 +27,9 @@ const COPY = {
   en: {
     title: 'Translation & Commercialization',
     audience:
-      'For founders, investors, researchers, and enterprise teams: translate frontier longevity and health research into assessable commercial opportunities—not generic science popularization alone.',
+      'For founders, investors, researchers, and enterprise teams. This page describes how industry opportunities will be organized.',
     core:
-      'We focus on the research → product → market chain: extract actionable tech, product, and service shapes from papers, guidelines, and clinical needs, while flagging regulatory, evidence, and go-to-market risks.',
+      'The columns are still a plan: industry trends, technology transfer, business models, product hypotheses, and risk notes. There are no entries to read yet.',
     columnsTitle: 'Suggested columns (planning sample)',
     colColumn: 'Column',
     colContent: 'Focus',

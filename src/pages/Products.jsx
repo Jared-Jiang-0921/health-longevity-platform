@@ -33,10 +33,14 @@ export default function Products() {
   const ui = getUi(lang)
   const ev = getProductsEvidenceCopy(lang)
   const originLabel = { zh: '产地', en: 'Origin' }[lang] || '产地'
+  const catalogLoadError = lang === 'en'
+    ? 'The product catalog did not load. Open this page again later.'
+    : '商品目录暂时没有加载出来。请稍后再打开这一页。'
   const chrome = productChrome(lang)
 
   const [activeCategory, setActiveCategory] = useState(PRODUCT_CATEGORIES[0]?.id || 'supplement')
   const [catalogItems, setCatalogItems] = useState([])
+  const [catalogError, setCatalogError] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -50,10 +54,19 @@ export default function Products() {
           headers,
         })
         const data = await res.json().catch(() => ({}))
-        if (cancelled || !res.ok) return
-        setCatalogItems(Array.isArray(data.items) ? data.items : [])
+        if (cancelled) return
+        if (!res.ok || !Array.isArray(data.items)) {
+          setCatalogItems([])
+          setCatalogError(true)
+          return
+        }
+        setCatalogError(false)
+        setCatalogItems(data.items)
       } catch {
-        if (!cancelled) setCatalogItems([])
+        if (!cancelled) {
+          setCatalogItems([])
+          setCatalogError(true)
+        }
       }
     })()
     return () => {
@@ -122,52 +135,9 @@ export default function Products() {
         <p className="module-page-hero-line">{ev.lead}</p>
       </ModulePageHero>
 
-      <section className="products-header">
-        <ProductEvidenceWorkbench />
-
-        <aside className="products-role-disclaimer page-callout page-callout--warn" role="note">
-          <p>{ev.roleDisclaimer}</p>
-        </aside>
-        <IngredientEvidenceLinks lang={lang} />
-        <section className="products-reg-block" aria-labelledby="products-cn-reg">
-          <h2 id="products-cn-reg" className="products-reg-heading">{ev.cnRegTitle}</h2>
-          <p>{ev.cnRegBody}</p>
-        </section>
-        <section className="products-reg-block" aria-labelledby="products-intl-reg">
-          <h2 id="products-intl-reg" className="products-reg-heading">{ev.intlTitle}</h2>
-          <p>{ev.intlBody}</p>
-        </section>
-        <section className="products-reg-block" aria-labelledby="products-check">
-          <h2 id="products-check" className="products-reg-heading">{ev.checkTitle}</h2>
-          <p>{ev.checkIntro}</p>
-          {ev.checkSteps.map((step) => (
-            <article key={step.title}>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
-            </article>
-          ))}
-        </section>
-        <section className="products-reg-block" aria-labelledby="products-scoring">
-          <h2 id="products-scoring" className="products-reg-heading">{ev.scoringTitle}</h2>
-          <dl>
-            {ev.scoringRows.map((row) => (
-              <div key={row.dimension}>
-                <dt>{row.dimension}</dt>
-                <dd>{row.explain}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-        <section className="products-reg-block" aria-labelledby="products-boundary">
-          <h2 id="products-boundary" className="products-reg-heading">{ev.boundaryTitle}</h2>
-          <p>{ev.boundaryBody}</p>
-          <p><Link to={ev.pilotPath}>{ev.pilotLabel}</Link></p>
-          <p><Link to={ev.secondPilotPath}>{ev.secondPilotLabel}</Link></p>
-          <p><Link to={ev.thirdPilotPath}>{ev.thirdPilotLabel}</Link></p>
-          <p><Link to={ev.fourthPilotPath}>{ev.fourthPilotLabel}</Link></p>
-          <p><Link to={ev.fifthPilotPath}>{ev.fifthPilotLabel}</Link></p>
-        </section>
-      </section>
+      <aside className="products-role-disclaimer page-callout page-callout--warn" role="note">
+        <p>{ev.roleDisclaimer}</p>
+      </aside>
 
       <section className="categories">
         <div className="category-tabs">
@@ -184,6 +154,9 @@ export default function Products() {
       </section>
 
       <section className="product-list">
+        {catalogError ? (
+          <p className="product-catalog-error" role="alert">{catalogLoadError}</p>
+        ) : null}
         <div className="product-grid content-card-grid">
           {mergedForCategory.map((product) => {
             const canView = product.can_view !== false
@@ -245,6 +218,49 @@ export default function Products() {
             )
           })}
         </div>
+      </section>
+
+      <section className="products-header">
+        <ProductEvidenceWorkbench />
+        <IngredientEvidenceLinks lang={lang} />
+        <section className="products-reg-block" aria-labelledby="products-cn-reg">
+          <h2 id="products-cn-reg" className="products-reg-heading">{ev.cnRegTitle}</h2>
+          <p>{ev.cnRegBody}</p>
+        </section>
+        <section className="products-reg-block" aria-labelledby="products-intl-reg">
+          <h2 id="products-intl-reg" className="products-reg-heading">{ev.intlTitle}</h2>
+          <p>{ev.intlBody}</p>
+        </section>
+        <section className="products-reg-block" aria-labelledby="products-check">
+          <h2 id="products-check" className="products-reg-heading">{ev.checkTitle}</h2>
+          <p>{ev.checkIntro}</p>
+          {ev.checkSteps.map((step) => (
+            <article key={step.title}>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </article>
+          ))}
+        </section>
+        <section className="products-reg-block" aria-labelledby="products-scoring">
+          <h2 id="products-scoring" className="products-reg-heading">{ev.scoringTitle}</h2>
+          <dl>
+            {ev.scoringRows.map((row) => (
+              <div key={row.dimension}>
+                <dt>{row.dimension}</dt>
+                <dd>{row.explain}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+        <section className="products-reg-block" aria-labelledby="products-boundary">
+          <h2 id="products-boundary" className="products-reg-heading">{ev.boundaryTitle}</h2>
+          <p>{ev.boundaryBody}</p>
+          <p><Link to={ev.pilotPath}>{ev.pilotLabel}</Link></p>
+          <p><Link to={ev.secondPilotPath}>{ev.secondPilotLabel}</Link></p>
+          <p><Link to={ev.thirdPilotPath}>{ev.thirdPilotLabel}</Link></p>
+          <p><Link to={ev.fourthPilotPath}>{ev.fourthPilotLabel}</Link></p>
+          <p><Link to={ev.fifthPilotPath}>{ev.fifthPilotLabel}</Link></p>
+        </section>
       </section>
 
       {isAdmin ? null : <ModuleAccessHint moduleKey="products" className="module-access-hint--page-end" />}

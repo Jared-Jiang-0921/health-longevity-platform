@@ -8,7 +8,7 @@
     "build:client": "vite build",
     "build:seo": "node scripts/seo/prerender.mjs",
     "seo:check": "node scripts/seo/check-discoverability.mjs",
-    "test": "node --test src/lib/consultUploadLimits.test.mjs src/lib/consultPdfScan.test.mjs src/lib/siteCanonical.test.mjs src/lib/newsSlug.test.mjs src/lib/consultCitationAudit.test.mjs src/lib/consultEvalNotice.test.mjs src/lib/consultDialogue.test.mjs src/lib/consultKnowledgeCandidates.test.mjs src/lib/consultLiterature.test.mjs src/lib/consultSessionList.test.mjs src/lib/consultLitFlags.test.mjs src/lib/consultCiteCheck.test.mjs lib/consultLink.test.mjs lib/consultProfileGate.test.mjs",
+    "test": "node --test src/lib/consultUploadLimits.test.mjs src/lib/consultPdfScan.test.mjs src/lib/siteCanonical.test.mjs src/lib/newsSlug.test.mjs src/lib/consultCitationAudit.test.mjs src/lib/consultEvalNotice.test.mjs src/lib/consultDialogue.test.mjs src/lib/consultKnowledgeCandidates.test.mjs src/lib/consultLiterature.test.mjs src/lib/consultSessionList.test.mjs src/lib/consultLitFlags.test.mjs src/lib/consultCiteCheck.test.mjs src/lib/coursePlaylist.test.mjs lib/consultLink.test.mjs lib/consultProfileGate.test.mjs",
     "build": "npm run build:client && npm run build:seo",
     "preview": "vite preview",
     "fc:routes": "node scripts/fc/generate-route-manifest.mjs",

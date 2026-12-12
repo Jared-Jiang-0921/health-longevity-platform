@@ -77,7 +77,7 @@ export default function Home() {
               className="home-hero-visual-img"
             />
             <figcaption className="home-hero-visual-caption">
-              {lang === 'en' ? 'Digital health twin · Live metrics' : '数字健康孪生 · 实时指标'}
+              {copy.heroCaption}
             </figcaption>
           </figure>
         </div>

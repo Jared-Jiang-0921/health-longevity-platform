@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import {
@@ -58,7 +58,27 @@ export default function LongevityNewsFeed() {
   const { lang } = useLocale()
   const { user, getToken } = useAuth()
   const mediaToken = getToken()
-  const [activeColumn, setActiveColumn] = useState(LONGEVITY_NEWS_COLUMNS[0]?.label || '')
+  const [params, setParams] = useSearchParams()
+  const requestedColumn = params.get('column')
+  const defaultColumnId = LONGEVITY_NEWS_COLUMNS[0]?.id || ''
+  const resolvedColumn = getLongevityNewsColumn(requestedColumn)
+  const activeColumn = (resolvedColumn || LONGEVITY_NEWS_COLUMNS[0])?.label || ''
+
+  useEffect(() => {
+    if (requestedColumn == null) return
+    const next = new URLSearchParams(params)
+    if (!resolvedColumn || resolvedColumn.id === defaultColumnId) next.delete('column')
+    else next.set('column', resolvedColumn.id)
+    if (next.toString() === params.toString()) return
+    setParams(next, { replace: true })
+  }, [defaultColumnId, params, requestedColumn, resolvedColumn, setParams])
+
+  const selectColumn = (id) => {
+    const next = new URLSearchParams(params)
+    if (!id || id === defaultColumnId) next.delete('column')
+    else next.set('column', id)
+    setParams(next, { replace: true })
+  }
   const [activeId, setActiveId] = useState('')
   const [uploads, setUploads] = useState([])
   const [loading, setLoading] = useState(true)
@@ -270,7 +290,7 @@ export default function LongevityNewsFeed() {
               role="tab"
               aria-selected={activeColumn === col.label}
               className={`ln-col ${activeColumn === col.label ? 'is-active' : ''}`}
-              onClick={() => setActiveColumn(col.label)}
+              onClick={() => selectColumn(col.id)}
             >
               <span className="ln-col-name">{columnDisplayLabel(col, lang)}</span>
               <span className="ln-col-count">{t.count(columnCounts[col.label] || 0)}</span>

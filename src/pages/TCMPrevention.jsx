@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { TCM_CONSTITUTION_SOURCE, TCM_CONSTITUTIONS } from '../data/tcmConstitutions'
 import { TCM_HERB_SOURCE, TCM_HERBS, TCM_PRESCRIPTIONS, TCM_RX_SOURCE } from '../data/tcmPrevention'
 import { TCM_DIET_SOURCE, TCM_DIET_TOPICS } from '../data/tcmDiet'
@@ -23,6 +23,16 @@ const TAB_MOVEMENT = 'movement'
 const TAB_COMPARE = 'compare'
 const TAB_HERBS = 'herbs'
 const TAB_PRESCRIPTIONS = 'prescriptions'
+const TCM_TAB_IDS = new Set([
+  TAB_CONSTITUTION,
+  TAB_SEASONS,
+  TAB_DIET,
+  TAB_EMOTION,
+  TAB_MOVEMENT,
+  TAB_COMPARE,
+  TAB_HERBS,
+  TAB_PRESCRIPTIONS,
+])
 
 function localeText(field, lang) {
   if (!field) return ''
@@ -98,7 +108,24 @@ export default function TCMPrevention() {
   const { user, loading } = useAuth()
   const isAdmin = Boolean(user?.site_admin)
   const mod = getTcmPreventionModuleCopy(lang)
-  const [activeTab, setActiveTab] = useState(TAB_CONSTITUTION)
+  const [params, setParams] = useSearchParams()
+  const requestedTab = params.get('tab')
+  const activeTab = TCM_TAB_IDS.has(requestedTab) ? requestedTab : TAB_CONSTITUTION
+
+  useEffect(() => {
+    if (requestedTab == null) return
+    if (TCM_TAB_IDS.has(requestedTab) && requestedTab !== TAB_CONSTITUTION) return
+    const next = new URLSearchParams(params)
+    next.delete('tab')
+    setParams(next, { replace: true })
+  }, [params, requestedTab, setParams])
+
+  const selectTab = (id) => {
+    const next = new URLSearchParams(params)
+    if (!TCM_TAB_IDS.has(id) || id === TAB_CONSTITUTION) next.delete('tab')
+    else next.set('tab', id)
+    setParams(next, { replace: true })
+  }
 
   return (
     <div className="page-tcm-prevention">
@@ -122,7 +149,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_CONSTITUTION}
             className={activeTab === TAB_CONSTITUTION ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_CONSTITUTION)}
+            onClick={() => selectTab(TAB_CONSTITUTION)}
           >
             {mod.constitution}
           </button>
@@ -131,7 +158,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_SEASONS}
             className={activeTab === TAB_SEASONS ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_SEASONS)}
+            onClick={() => selectTab(TAB_SEASONS)}
           >
             {mod.season}
           </button>
@@ -140,7 +167,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_DIET}
             className={activeTab === TAB_DIET ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_DIET)}
+            onClick={() => selectTab(TAB_DIET)}
           >
             {mod.diet}
           </button>
@@ -149,7 +176,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_EMOTION}
             className={activeTab === TAB_EMOTION ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_EMOTION)}
+            onClick={() => selectTab(TAB_EMOTION)}
           >
             {mod.emotion}
           </button>
@@ -158,7 +185,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_MOVEMENT}
             className={activeTab === TAB_MOVEMENT ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_MOVEMENT)}
+            onClick={() => selectTab(TAB_MOVEMENT)}
           >
             {mod.movement}
           </button>
@@ -167,7 +194,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_COMPARE}
             className={activeTab === TAB_COMPARE ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_COMPARE)}
+            onClick={() => selectTab(TAB_COMPARE)}
           >
             {mod.compare}
           </button>
@@ -176,7 +203,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_HERBS}
             className={activeTab === TAB_HERBS ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_HERBS)}
+            onClick={() => selectTab(TAB_HERBS)}
           >
             {mod.herbs}
           </button>
@@ -185,7 +212,7 @@ export default function TCMPrevention() {
             role="tab"
             aria-selected={activeTab === TAB_PRESCRIPTIONS}
             className={activeTab === TAB_PRESCRIPTIONS ? 'active' : ''}
-            onClick={() => setActiveTab(TAB_PRESCRIPTIONS)}
+            onClick={() => selectTab(TAB_PRESCRIPTIONS)}
           >
             {mod.rx}
           </button>
@@ -346,7 +373,7 @@ export default function TCMPrevention() {
           <p className="tcm-constitution-lead">{mod.dietLead}</p>
           <p className="tcm-constitution-source">{localeText(TCM_DIET_SOURCE, lang)}</p>
           <p className="tcm-constitution-action">
-            <button type="button" className="btn-primary" onClick={() => setActiveTab(TAB_SEASONS)}>{mod.dietToSeasons}</button>
+            <button type="button" className="btn-primary" onClick={() => selectTab(TAB_SEASONS)}>{mod.dietToSeasons}</button>
           </p>
           <div className="tcm-grid tcm-grid--diet">
             {TCM_DIET_TOPICS.map((item) => (

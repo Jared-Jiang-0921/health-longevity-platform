@@ -17,7 +17,7 @@ const I18N = {
   zh: {
     langKey: 'zh',
     title: 'AI长寿方案师',
-    lead: '结合问卷与多维度信息，协助您形成健康画像、识别主要风险，并给出营养、运动、睡眠等方面的综合建议与分阶段行动计划；异常时提示就医。以下为能力范围说明。',
+    lead: '先填写健康问卷，再按需要做风险评估或衰老评估，然后进入自我健康促进或专业咨询。',
     medicalDisclaimer: '本平台提供健康教育与辅助决策信息，不替代医生诊断、治疗和处方。',
     featuresTitle: '能力范围',
     features: [
@@ -25,7 +25,7 @@ const I18N = {
       { name: '风险识别', detail: '代谢风险、心血管风险、认知风险、炎症风险、肌少风险' },
       { name: '综合建议', detail: '营养、运动、睡眠、体重、压力、中医体质、体检项目' },
       { name: '报告辅助解读', detail: '血脂、血糖、肝肾功能、维生素D、炎症指标等' },
-      { name: '行动计划', detail: '7天、30天、90天健康改善计划' },
+      { name: '行动计划', detail: '进入咨询后，可以讨论 7 天、30 天或 90 天怎么安排' },
       { name: '医生转介提示', detail: '出现异常指标或高风险情况时建议就医' },
     ],
     loading: '正在验证会员身份，请稍候…',
@@ -48,6 +48,7 @@ const I18N = {
     intakeTitle: '先完善健康问卷',
     intakeLine1: '在使用 AI 长寿方案师相关服务前，建议先填写健康问卷。问卷会记录您的目标、关注问题、病史、用药和生活方式，并与',
     intakeLine2: '的同意流程保持一致。',
+    intakeProfile: '这份问卷要在咨询里打开「结合健康问卷」，或在问题里明确要求结合个人情况，才会被读取。',
     intakeLegalDoc: '健康数据说明',
     intakeBtn: '填写/更新问卷',
     intakeLegal: '查看健康数据说明',
@@ -76,7 +77,7 @@ const I18N = {
   en: {
     langKey: 'en',
     title: 'AI Longevity Coach',
-    lead: 'Combines questionnaires and multi-dimensional signals to help you build a health profile, surface key risks, and receive integrated guidance (nutrition, exercise, sleep, etc.) with phased action plans—plus prompts to seek care when appropriate.',
+    lead: 'Start with the health questionnaire, add a risk or aging assessment if you want one, then open self-care or professional consult.',
     medicalDisclaimer:
       'This platform provides health education and decision-support information only. It does not replace a physician’s diagnosis, treatment, or prescriptions.',
     featuresTitle: 'What it covers',
@@ -85,7 +86,7 @@ const I18N = {
       { name: 'Risk signals', detail: 'Metabolic, cardiovascular, cognitive, inflammatory, sarcopenia-related' },
       { name: 'Integrated guidance', detail: 'Nutrition, exercise, sleep, weight, stress, TCM constitution patterns, check-up priorities' },
       { name: 'Lab/context support', detail: 'Lipids, glucose, liver/kidney function, vitamin D, inflammatory markers, and more' },
-      { name: 'Action plans', detail: '7-, 30-, and 90-day improvement tracks' },
+      { name: 'Action plans', detail: 'Inside a consult, you can talk through a 7-, 30-, or 90-day arrangement' },
       { name: 'Clinical escalation', detail: 'Prompts to see a clinician when results are abnormal or risk is high' },
     ],
     loading: 'Verifying membership…',
@@ -108,6 +109,7 @@ const I18N = {
     intakeTitle: 'Complete the health questionnaire first',
     intakeLine1: 'Before using the AI Longevity Coach, please complete the questionnaire. It captures goals, concerns, history, medications, and lifestyle, consistent with the ',
     intakeLine2: ' agreement and consent process.',
+    intakeProfile: 'A consult reads this questionnaire when you turn on “Use my questionnaire”, or when you explicitly ask to use your own situation.',
     intakeLegalDoc: 'Health Data Notice',
     intakeBtn: 'Fill / Update Questionnaire',
     intakeLegal: 'View Health Data Notice',
@@ -290,9 +292,43 @@ export default function Solutions() {
           <Link to={lang === 'en' ? '/en/legal/health-data' : '/legal/health-data'}>{t.intakeLegalDoc}</Link>
           {t.intakeLine2}
         </p>
+        <p>{t.intakeProfile}</p>
         <div className="solutions-intake-actions">
           <Link to="/health-questionnaire" className="consult-card-btn">{t.intakeBtn}</Link>
           <Link to={lang === 'en' ? '/en/legal/health-data' : '/legal/health-data'} className="solutions-intake-link">{t.intakeLegal}</Link>
+        </div>
+      </section>
+
+      <section className="solutions-block" aria-labelledby="solutions-tools-heading">
+        <div className="solutions-section-head">
+          <h2 id="solutions-tools-heading">{t.toolsTitle}</h2>
+          <p>{t.toolsLead}</p>
+        </div>
+        <div className="solutions-tools-grid">
+          <ToolCard
+            title={t.riskTitle}
+            line={t.riskLine}
+            href="/solutions/risk"
+            actionLabel={t.riskBtn}
+            allowed={riskAllowed}
+            loading={loading}
+            user={user}
+            t={t}
+            p={p}
+            lang={lang}
+          />
+          <ToolCard
+            title={t.agingTitle}
+            line={t.agingLine}
+            href="/solutions/aging"
+            actionLabel={t.agingBtn}
+            allowed={riskAllowed}
+            loading={loading}
+            user={user}
+            t={t}
+            p={p}
+            lang={lang}
+          />
         </div>
       </section>
 
@@ -329,39 +365,6 @@ export default function Solutions() {
             />
           </div>
         )}
-      </section>
-
-      <section className="solutions-block" aria-labelledby="solutions-tools-heading">
-        <div className="solutions-section-head">
-          <h2 id="solutions-tools-heading">{t.toolsTitle}</h2>
-          <p>{t.toolsLead}</p>
-        </div>
-        <div className="solutions-tools-grid">
-          <ToolCard
-            title={t.riskTitle}
-            line={t.riskLine}
-            href="/solutions/risk"
-            actionLabel={t.riskBtn}
-            allowed={riskAllowed}
-            loading={loading}
-            user={user}
-            t={t}
-            p={p}
-            lang={lang}
-          />
-          <ToolCard
-            title={t.agingTitle}
-            line={t.agingLine}
-            href="/solutions/aging"
-            actionLabel={t.agingBtn}
-            allowed={riskAllowed}
-            loading={loading}
-            user={user}
-            t={t}
-            p={p}
-            lang={lang}
-          />
-        </div>
       </section>
 
       <section className="solutions-features" aria-labelledby="solutions-features-heading">

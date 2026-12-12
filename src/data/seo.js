@@ -242,8 +242,8 @@ export const SEO_PAGES = [
       en: 'Translation Opportunities | Longevity Atlas',
     },
     description: {
-      zh: '健康长寿领域转化与应用的公开说明，供研究与产业参考。机会条目没有逐条公开永久链接，本页不是可抓取的项目库。',
-      en: 'Public overview of translation and commercialization in longevity, for research and industry reference. Individual opportunities are not published as a crawlable item corpus.',
+      zh: '转化应用机会的栏目仍是计划。这一页说明以后会整理产业趋势、技术转化和风险提示。现在没有可以阅读的条目。',
+      en: 'Translation columns are still a plan. This page describes how industry trends, technology transfer, and risk notes will be organized. There are no entries to read yet.',
     },
   },
   {

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CATEGORIES, COURSES } from '../data/courses'
 import { categoryDisplayLabel, courseDisplay, moduleDisplay } from '../data/courseLocale'
 import { assetMatchesCourseSeries } from '../data/healthSkillsSeries'
+import { learnPlaylist } from '../lib/coursePlaylist'
 import { getHealthSkillsContentApproach } from '../data/healthSkillsContentApproach'
 import { useFavorites } from '../hooks/useFavorites'
 import { useAuth } from '../context/AuthContext'
@@ -75,7 +76,7 @@ export default function HealthSkills() {
       .filter((item) => assetMatchesCourseSeries(item, course, categoryLabel))
       .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
     if (uploaded.length) return uploaded.map((item) => item.title)
-    return (course.modules || []).map((mod) => moduleDisplay(mod, lang).title).filter(Boolean)
+    return learnPlaylist(course.modules).map((mod) => moduleDisplay(mod, lang).title).filter(Boolean)
   }
 
   useEffect(() => {

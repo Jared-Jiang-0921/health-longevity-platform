@@ -6,9 +6,7 @@
  * 否则浏览器可能拦截跨域视频请求导致无法播放。
  */
 
-/** 占位示例（可全局替换为你的 OSS 根路径或逐条改 videoUrl） */
-const DEMO_MP4 =
-  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4'
+import { DEMO_COURSE_VIDEO_URL as DEMO_MP4 } from '../lib/coursePlaylist.js'
 
 export const CATEGORIES = [
   { id: 'basics', label: '长寿基础知识' },

@@ -17,8 +17,8 @@ export const VISUAL_ASSETS = {
     image2Key: 'hero-cockpit',
     aspectRatio: '4/3',
     alt: {
-      zh: '长寿医学数字孪生驾驶舱：生物标志物、睡眠、代谢与认知健康可视化',
-      en: 'Longevity medicine digital twin dashboard with biomarkers and health metrics',
+      zh: '长寿医学数字孪生示意图，画面包含生物标志物、睡眠、代谢与认知',
+      en: 'Illustration of a longevity digital-health twin, with biomarkers, sleep, metabolism, and cognition',
     },
     prompt:
       'Futuristic longevity medicine dashboard, human health digital twin, biomarkers, sleep, metabolism, cognition, blue white medical UI, clean, scientific, minimalist, Apple style, clinical design',

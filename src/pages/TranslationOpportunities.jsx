@@ -2,7 +2,6 @@ import './TranslationOpportunities.css'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import { getTranslationOpportunitiesModuleCopy } from '../data/translationOpportunitiesModuleI18n'
-import ModuleAccessHint from '../components/ModuleAccessHint'
 import ModulePageHero from '../components/ModulePageHero'
 
 export default function TranslationOpportunities() {
@@ -56,9 +55,7 @@ export default function TranslationOpportunities() {
         <section className="opportunities-body">
           <p className="opportunities-assets-note">{mod.assetsNote}</p>
         </section>
-      ) : (
-        <ModuleAccessHint moduleKey="translation-opportunities" className="module-access-hint--page-end" />
-      )}
+      ) : null}
     </div>
   )
 }

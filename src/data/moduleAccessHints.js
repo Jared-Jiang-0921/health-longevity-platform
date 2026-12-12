@@ -85,20 +85,20 @@ const HINTS = {
   'translation-opportunities': {
     zh: {
       title: '本模块内容分级',
-      lead: '转化与产业资料按会员等级开放；建议栏目示例与管理员上传区不对游客及其他会员展示。',
+      lead: '栏目仍是计划。现在没有按会员等级开放的阅读条目。',
       tiers: {
-        free: '部分公开趋势与入门说明',
-        standard: '全部栏目与商业化方向资料',
-        premium: '全部内容与专属研究/报告类资料',
+        free: '公开页只有计划说明',
+        standard: '公开页只有计划说明',
+        premium: '公开页只有计划说明',
       },
     },
     en: {
       title: 'Content by membership',
-      lead: 'Commercialization assets unlock by membership. Suggested-column samples and admin upload UI are hidden from guests and members.',
+      lead: 'The columns are still a plan. There are no entries to read at any membership level.',
       tiers: {
-        free: 'Some public trends and primers',
-        standard: 'All columns and commercialization materials',
-        premium: 'Everything plus exclusive research packs',
+        free: 'The public page is the plan only',
+        standard: 'The public page is the plan only',
+        premium: 'The public page is the plan only',
       },
     },
   },

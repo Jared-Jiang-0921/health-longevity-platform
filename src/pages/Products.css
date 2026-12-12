@@ -3,7 +3,7 @@
 }
 
 .products-header {
-  /* page-chrome */
+  margin-top: 2.5rem;
 }
 
 .products-lead {
@@ -113,6 +113,13 @@
 
 .product-list {
   margin-top: 1rem;
+}
+
+.product-catalog-error {
+  margin: 0 0 1rem;
+  color: var(--color-text);
+  font-size: 0.95rem;
+  line-height: 1.55;
 }
 
 .product-card-visual {

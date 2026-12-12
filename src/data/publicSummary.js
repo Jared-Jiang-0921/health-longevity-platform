@@ -52,7 +52,7 @@ export function getSolutionsPublicCopy(lang) {
   const copy = {
     zh: {
       heading: 'AI长寿方案师',
-      lead: '结合问卷与多维度信息，协助您形成健康画像、识别主要风险，并给出营养、运动、睡眠等方面的综合建议与分阶段行动计划；异常时提示就医。以下为能力范围说明。',
+      lead: '先填写健康问卷，再按需要做风险评估或衰老评估，然后进入自我健康促进或专业咨询。',
       medicalDisclaimer: SOLUTIONS_DISCLAIMER.zh,
       consultLead: '两种咨询分开使用，检索范围不同，不能互相替代。自我健康促进面向日常管理；专业咨询面向有医学背景的使用者。',
       general: {
@@ -71,7 +71,7 @@ export function getSolutionsPublicCopy(lang) {
     },
     en: {
       heading: 'AI Longevity Coach',
-      lead: 'Combines questionnaires and multi-dimensional signals to help you build a health profile, surface key risks, and receive integrated guidance (nutrition, exercise, sleep, etc.) with phased action plans—plus prompts to seek care when appropriate.',
+      lead: 'Start with the health questionnaire, add a risk or aging assessment if you want one, then open self-care or professional consult.',
       medicalDisclaimer: SOLUTIONS_DISCLAIMER.en,
       consultLead: 'These are separate consults with different sources. Self-care is for everyday health. Professional consult is for people with a medical background.',
       general: {
@@ -300,7 +300,7 @@ export function getAboutPage(lang) {
             '公众：关注睡眠、代谢、运动、营养和预防保健，希望先看清证据边界再决定生活方式。',
             '产品使用者：在购买健康产品或补充剂前，核对成分、研究证据、监管信息和相互作用提示。本站不把产品包装成治疗方案。',
             '有医学背景的会员：在专业咨询中检索基础医学、临床医学、功能医学和长寿学文献，并可选 PubMed、Cochrane、欧洲 PMC。检索结果仍不是诊疗意见。',
-            '产业读者：转化应用机会页面向创业、投资与产业团队，提示监管、证据和获客风险，不是投资建议。',
+            '产业读者：转化应用机会页面向创业、投资与产业团队。栏目仍是计划，现在没有可以阅读的条目，也不是投资建议。',
             '妊娠、儿童、慢病用药者等特殊人群请咨询医生。',
           ],
         },
@@ -375,7 +375,7 @@ export function getAboutPage(lang) {
             'The public: people watching sleep, metabolism, movement, nutrition, and prevention who want the evidence boundary first.',
             'Shoppers: people checking ingredients, research, regulatory context, and interactions before buying. Products are not packaged as treatment.',
             'Members with a medical background: professional consult searches basic, clinical, functional, and longevity sources, with optional PubMed, Cochrane, and Europe PMC. Results are still not medical advice.',
-            'Industry readers: the translation page is for founders and operators and flags regulatory, evidence, and adoption risks. It is not investment advice.',
+            'Industry readers: the translation page is for founders and operators. The columns are still a plan, there are no entries to read yet, and it is not investment advice.',
             'Pregnancy, children, and people on long-term medication should ask a clinician.',
           ],
         },

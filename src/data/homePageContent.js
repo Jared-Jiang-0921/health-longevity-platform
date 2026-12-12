@@ -4,7 +4,10 @@
  * 长寿科学观察站数字：来自生产 Qdrant（2026-08-28）
  * consult_zh 387,899 片段 / 1,072 书目
  * consult_en 531,726 片段 / 294 书目
+ * 改这组数字时，同时改 HOME_STATS_AS_OF。
  */
+export const HOME_STATS_AS_OF = { zh: '2026年8月28日', en: '28 August 2026' }
+
 export const HOME_STATS = [
   {
     id: 'books',
@@ -98,8 +101,8 @@ export const HOME_MODULES = [
     path: '/translation-opportunities',
     title: { zh: '转化应用机遇', en: 'Translation & Commercialization' },
     intro: {
-      zh: '面向创业者、投资人与产业团队的公开说明：从研究与指南中提示技术、产品与服务形态，以及监管、证据与获客风险。机会条目没有逐条公开永久链接。',
-      en: 'Public overview for founders and industry: translational signals and regulatory, evidence, and adoption risks. Individual opportunities are not published as public permalinks.',
+      zh: '面向创业者、投资人与产业团队。栏目仍是计划，现在没有可以阅读的条目。',
+      en: 'For founders and industry teams. The columns are still a plan, and there are no entries to read yet.',
     },
     chips: {
       zh: ['产业趋势', '商业模式', '合规风险'],
@@ -206,7 +209,8 @@ export function getHomeCopy(lang) {
     modulesTitle: '六大服务模块',
     modulesLead: '每项模块均配有专属封面与主要内容介绍，点击进入对应能力',
     statsTitle: '长寿科学观察站',
-    statsLead: '数字来自已入库知识库（中英文），随收录更新',
+    statsLead: `统计截至 ${HOME_STATS_AS_OF.zh}，来自已入库的中英文知识库。`,
+    heroCaption: '数字健康孪生示意图',
     moduleEnter: '进入模块',
     todayTitle: '今日更新',
     todayCurated: '编辑精选 · 非实时推送',
@@ -246,7 +250,8 @@ export function getHomeCopy(lang) {
     modulesTitle: 'Six service modules',
     modulesLead: 'Each module has a cover image and a main introduction—tap to explore',
     statsTitle: 'Longevity Science Observatory',
-    statsLead: 'Counts from the indexed Chinese and English knowledge base',
+    statsLead: `Counts as of ${HOME_STATS_AS_OF.en}, from the indexed Chinese and English knowledge base.`,
+    heroCaption: 'Illustration of a digital health twin',
     moduleEnter: 'Enter module',
     todayTitle: 'Updates',
     todayCurated: 'Editor’s picks · not live feed',

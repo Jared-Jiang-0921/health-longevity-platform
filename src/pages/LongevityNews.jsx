@@ -21,10 +21,14 @@ export default function LongevityNews() {
         <p className="module-page-hero-line">{mod.lead}</p>
       </ModulePageHero>
 
-      <IngredientEvidenceLinks lang={lang} />
-      <p>
-        <Link to="/methodology">{lang === 'en' ? 'How evidence is checked' : '证据核对说明'}</Link>
-      </p>
+      <LongevityNewsFeed />
+
+      <section className="ln-public-method">
+        <IngredientEvidenceLinks lang={lang} />
+        <p>
+          <Link to="/methodology">{lang === 'en' ? 'How evidence is checked' : '证据核对说明'}</Link>
+        </p>
+      </section>
 
       <section className="ln-public-faq" aria-labelledby="ln-faq-heading">
         <h2 id="ln-faq-heading">{getFaqHeading(lang)}</h2>
@@ -35,8 +39,6 @@ export default function LongevityNews() {
           </article>
         ))}
       </section>
-
-      <LongevityNewsFeed />
 
       {isAdmin ? null : <ModuleAccessHint moduleKey="longevity-news" className="module-access-hint--page-end" />}
     </div>
