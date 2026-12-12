@@ -1,10 +1,36 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useLocale } from '../context/LocaleContext'
 import './CookieConsentBanner.css'
 
 const STORAGE_KEY = 'hl_cookie_consent_v1'
 
+const COPY = {
+  zh: {
+    aria: 'Cookie 说明',
+    before: '我们使用必要存储（如登录会话）并记录您的选择。详见《',
+    cookies: 'Cookie 说明',
+    mid: '》与《',
+    privacy: '隐私政策',
+    after: '》。',
+    all: '全部接受',
+    essential: '仅必要',
+  },
+  en: {
+    aria: 'Cookie notice',
+    before: 'We use strictly necessary storage (e.g. login session) and remember your choice here. See ',
+    cookies: 'Cookie Notice',
+    mid: ' and ',
+    privacy: 'Privacy Policy',
+    after: '.',
+    all: 'Accept all',
+    essential: 'Essential only',
+  },
+}
+
 export default function CookieConsentBanner() {
+  const { lang } = useLocale()
+  const t = COPY[lang] || COPY.zh
   const [show, setShow] = useState(false)
 
   useEffect(() => {
@@ -34,24 +60,21 @@ export default function CookieConsentBanner() {
   if (!show) return null
 
   return (
-    <div className="cookie-banner" role="dialog" aria-label="Cookie notice">
+    <div className="cookie-banner" role="dialog" aria-label={t.aria}>
       <div className="cookie-banner-inner">
         <p className="cookie-banner-text">
-          We use strictly necessary storage (e.g. login session) and remember your choice here. See{' '}
-          <Link to="/legal/cookies?lang=en">Cookie Notice</Link> and{' '}
-          <Link to="/privacy?lang=en">Privacy Policy</Link>.
-          <span className="cookie-banner-zh">
-            我们使用必要存储（如登录会话）并记录您的选择。详见《
-            <Link to="/legal/cookies?lang=zh">Cookie 说明</Link>》与《
-            <Link to="/privacy?lang=zh">隐私政策</Link>》。
-          </span>
+          {t.before}
+          <Link to="/legal/cookies">{t.cookies}</Link>
+          {t.mid}
+          <Link to="/privacy">{t.privacy}</Link>
+          {t.after}
         </p>
         <div className="cookie-banner-actions">
           <button type="button" className="cookie-banner-btn primary" onClick={() => save('all')}>
-            Accept all
+            {t.all}
           </button>
           <button type="button" className="cookie-banner-btn" onClick={() => save('essential')}>
-            Essential only
+            {t.essential}
           </button>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { Link, Routes, Route } from 'react-router-dom'
+import { useLocale } from './context/LocaleContext'
 import Layout from './components/Layout'
 import ProtectedModule from './components/ProtectedModule'
 import SiteAdminOnly from './components/SiteAdminOnly'
@@ -80,9 +81,10 @@ function WithModuleAssets({ moduleKey, children }) {
 }
 
 function PageFallback() {
+  const { lang } = useLocale()
   return (
     <div className="page-content" aria-busy="true">
-      加载中…
+      {lang === 'en' ? 'Loading…' : '加载中…'}
     </div>
   )
 }

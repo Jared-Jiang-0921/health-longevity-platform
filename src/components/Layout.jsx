@@ -19,7 +19,7 @@ const primaryNavItems = [
   { path: '/tcm-prevention', label: { zh: '中医治未病', en: 'Preventive TCM' } },
   { path: '/health-skills', label: { zh: '长寿知识技能', en: 'Health Skills' } },
   { path: '/longevity-news', label: { zh: '前沿医学资讯', en: 'Medical Insights' } },
-  { path: '/translation-opportunities', label: { zh: '转化应用机会', en: 'Commercialization' }, muted: true },
+  { path: '/translation-opportunities', label: { zh: '转化应用机遇', en: 'Commercialization' }, muted: true },
 ]
 
 const adminFooterItems = [
@@ -181,7 +181,7 @@ export default function Layout({ children }) {
             <span className="footer-sources">{t.footerSources}</span>
           </div>
           <p className="footer-contact">
-            {t.footerContact}：
+            {lang === 'en' ? `${t.footerContact}: ` : `${t.footerContact}：`}
             <a href={`mailto:${SITE_LEGAL.contactEmail}`}>{SITE_LEGAL.contactEmail}</a>
           </p>
           <nav className="footer-more" aria-label={t.footerMore}>

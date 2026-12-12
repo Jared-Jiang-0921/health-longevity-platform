@@ -41,8 +41,9 @@ export default function HealthSkills() {
       series: 'Video collection',
       openBook: 'Open',
       moreEps: (n) => `+${n} more`,
-      epCount: (n) => `${n} episodes`,
-      lessonCount: (n) => `${n} lessons`,
+      courseCount: (n) => (n === 1 ? '1 course' : `${n} courses`),
+      epCount: (n) => (n === 1 ? '1 episode' : `${n} episodes`),
+      lessonCount: (n) => (n === 1 ? '1 lesson' : `${n} lessons`),
     },
   }[lang || 'zh']
   const methodologyLine = getHealthSkillsContentApproach(lang)
@@ -124,7 +125,7 @@ export default function HealthSkills() {
           </h2>
           <p>
             {lang === 'en'
-              ? `${filtered.length} courses`
+              ? t.courseCount(filtered.length)
               : `${filtered.length} 门课程`}
           </p>
         </div>

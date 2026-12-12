@@ -192,11 +192,11 @@ export default function Payment() {
       </section>
 
       <p className="payment-note">
-        <Link to="/legal/sale">Terms of Sale</Link>
+        <Link to="/legal/sale">{lang === 'en' ? 'Terms of Sale' : '销售条款'}</Link>
         <span className="page-sep"> · </span>
-        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/privacy">{lang === 'en' ? 'Privacy Policy' : '隐私政策'}</Link>
         <span className="page-sep"> · </span>
-        <Link to="/terms">Terms of Service</Link>
+        <Link to="/terms">{lang === 'en' ? 'Terms of Service' : '用户服务协议'}</Link>
       </p>
 
       <p className="payment-note">

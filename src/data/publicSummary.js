@@ -173,7 +173,7 @@ const ABOUT_FAQS = {
     },
     {
       q: '哪些内容可以引用，哪些不能？',
-      a: `可以引用公开说明页：首页、关于本站、常见问题（${absoluteUrl('zh', '/faq')}）、证据核对说明（${absoluteUrl('zh', '/methodology')}）、AI 长寿方案师、长寿知识技能入口说明、产品证据库、中医治未病、前沿医学资讯、转化应用机会，以及用户协议、隐私政策、免责声明等法律页。前沿医学资讯的每条公开卡片另有独立网址。成分证据目前可以引用五页：NMN / NR（${absoluteUrl('zh', '/products/evidence/nmn')}）、EPA/DHA（${absoluteUrl('zh', '/products/evidence/omega-3')}）、维生素 D（${absoluteUrl('zh', '/products/evidence/vitamin-d')}）、肌酸（${absoluteUrl('zh', '/products/evidence/creatine')}）和镁（${absoluteUrl('zh', '/products/evidence/magnesium')}）。逐条商品、购物页和商品详情，以及体质辨识和机会条目，仍不是公开可抓取语料。引用时请保留「仅供健康教育，不替代诊疗」的界限，并链回规范网址。登录、注册、会员账户、支付与订单、问卷答案、评估结果、咨询对话、课程学习页、管理后台和 /api 不在公开引用范围内。`,
+      a: `可以引用公开说明页：首页、关于本站、常见问题（${absoluteUrl('zh', '/faq')}）、证据核对说明（${absoluteUrl('zh', '/methodology')}）、AI 长寿方案师、长寿知识技能入口说明、产品证据库、中医治未病、前沿医学资讯、转化应用机遇，以及用户协议、隐私政策、免责声明等法律页。前沿医学资讯的每条公开卡片另有独立网址。成分证据目前可以引用五页：NMN / NR（${absoluteUrl('zh', '/products/evidence/nmn')}）、EPA/DHA（${absoluteUrl('zh', '/products/evidence/omega-3')}）、维生素 D（${absoluteUrl('zh', '/products/evidence/vitamin-d')}）、肌酸（${absoluteUrl('zh', '/products/evidence/creatine')}）和镁（${absoluteUrl('zh', '/products/evidence/magnesium')}）。逐条商品、购物页和商品详情，以及体质辨识和机会条目，仍不是公开可抓取语料。引用时请保留「仅供健康教育，不替代诊疗」的界限，并链回规范网址。登录、注册、会员账户、支付与订单、问卷答案、评估结果、咨询对话、课程学习页、管理后台和 /api 不在公开引用范围内。`,
     },
     {
       q: '规范网址是哪一个？',
@@ -302,7 +302,7 @@ export function getAboutPage(lang) {
             '公众：关注睡眠、代谢、运动、营养和预防保健，希望先看清证据边界再决定生活方式。',
             '产品使用者：在购买健康产品或补充剂前，核对成分、研究证据、监管信息和相互作用提示。本站不把产品包装成治疗方案。',
             '有医学背景的会员：在专业咨询中检索基础医学、临床医学、功能医学和长寿学文献，并可选 PubMed、Cochrane、欧洲 PMC。检索结果仍不是诊疗意见。',
-            '产业读者：转化应用机会页面向创业、投资与产业团队。栏目仍是计划，现在没有可以阅读的条目，也不是投资建议。',
+            '产业读者：转化应用机遇页面向创业、投资与产业团队。栏目仍是计划，现在没有可以阅读的条目，也不是投资建议。',
             '妊娠、儿童、慢病用药者等特殊人群请咨询医生。',
           ],
         },
@@ -310,7 +310,7 @@ export function getAboutPage(lang) {
           id: 'modules',
           heading: '公开模块',
           paragraphs: [
-            `下列模块介绍可以公开阅读。长寿知识技能的课程正文需注册登录后按会员等级观看。初步体质辨识需登录，且向标准会员及以上开放。产品证据库、中医治未病和转化应用机会的公开页是栏目说明。逐条商品、购物页和商品详情仍不是公开可抓取语料；成分证据目前公开五页：NMN / NR（${absoluteUrl('zh', '/products/evidence/nmn')}）、EPA/DHA（${absoluteUrl('zh', '/products/evidence/omega-3')}）、维生素 D（${absoluteUrl('zh', '/products/evidence/vitamin-d')}）、肌酸（${absoluteUrl('zh', '/products/evidence/creatine')}）和镁（${absoluteUrl('zh', '/products/evidence/magnesium')}）。体质辨识和机会条目也不是公开可抓取语料。问卷答案、评估结果和咨询对话不公开。`,
+            `下列模块介绍可以公开阅读。长寿知识技能的课程正文需注册登录后按会员等级观看。初步体质辨识需登录，且向标准会员及以上开放。产品证据库、中医治未病和转化应用机遇的公开页是栏目说明。逐条商品、购物页和商品详情仍不是公开可抓取语料；成分证据目前公开五页：NMN / NR（${absoluteUrl('zh', '/products/evidence/nmn')}）、EPA/DHA（${absoluteUrl('zh', '/products/evidence/omega-3')}）、维生素 D（${absoluteUrl('zh', '/products/evidence/vitamin-d')}）、肌酸（${absoluteUrl('zh', '/products/evidence/creatine')}）和镁（${absoluteUrl('zh', '/products/evidence/magnesium')}）。体质辨识和机会条目也不是公开可抓取语料。问卷答案、评估结果和咨询对话不公开。`,
           ],
           modules,
         },

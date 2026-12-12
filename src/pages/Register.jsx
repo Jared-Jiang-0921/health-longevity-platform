@@ -26,7 +26,8 @@ const I18N = {
     intro: '普通会员免费；标准/高级会员注册成功后进入与咨询升级相同的支付页，可选微信支付、支付宝或银行卡（Stripe（银行卡 / 微信 / 支付宝））。',
     freePrice: '免费', freeDesc: '注册即可体验部分模块与内容',
     namePh: '显示名称', passwordPh: '请输入密码', confirmPh: '再次输入密码', approx: '约',
-    errEmail: '请输入有效邮箱，例如：name@example.com', errPassword: '密码至少 6 位', errMatch: '两次密码不一致', errLegal: '请勾选并同意 Terms of Service 与 Privacy Policy', errPlan: '请选择有效的付费套餐', errFail: '注册失败',
+    errEmail: '请输入有效邮箱，例如：name@example.com', errPassword: '密码至少 6 位', errMatch: '两次密码不一致', errLegal: '请勾选并同意用户服务协议与隐私政策', errPlan: '请选择有效的付费套餐', errFail: '注册失败',
+    legalBefore: '我同意', legalTerms: '用户服务协议', legalAnd: '和', legalPrivacy: '隐私政策', legalMid: '。我已阅读', legalHealth: '健康与医疗免责声明', legalAfter: '。',
     rateMissing: (code) => `未配置 ${code} 汇率时将显示基准币种参考价，实际扣款以支付通道为准。`,
     apiErrors: {
       '该邮箱已注册': '该邮箱已注册',
@@ -49,6 +50,7 @@ const I18N = {
     freePrice: 'Free', freeDesc: 'Sign up to try some modules and content',
     namePh: 'Display name', passwordPh: 'Password', confirmPh: 'Enter the password again', approx: 'about',
     errEmail: 'Enter a valid email, for example name@example.com', errPassword: 'Password must be at least 6 characters', errMatch: 'The two passwords do not match', errLegal: 'Please agree to the Terms of Service and Privacy Policy', errPlan: 'Choose a valid paid plan', errFail: 'Sign-up failed',
+    legalBefore: 'I agree to the ', legalTerms: 'Terms of Service', legalAnd: ' and ', legalPrivacy: 'Privacy Policy', legalMid: '. I have read the ', legalHealth: 'Health Disclaimer', legalAfter: '. Legal pages offer English and 简体中文.',
     rateMissing: (code) => `No rate is configured for ${code}. The card shows the base-currency reference price; the charge follows the payment channel.`,
     apiErrors: {
       '该邮箱已注册': 'This email is already registered',
@@ -275,19 +277,19 @@ export default function Register() {
               onChange={(e) => setAgreeLegal(e.target.checked)}
             />
             <span>
-              I agree to the{' '}
+              {t.legalBefore}
               <Link to="/terms" target="_blank" rel="noopener noreferrer">
-                Terms of Service
-              </Link>{' '}
-              and{' '}
+                {t.legalTerms}
+              </Link>
+              {t.legalAnd}
               <Link to="/privacy" target="_blank" rel="noopener noreferrer">
-                Privacy Policy
+                {t.legalPrivacy}
               </Link>
-              . I have read the{' '}
+              {t.legalMid}
               <Link to="/disclaimer" target="_blank" rel="noopener noreferrer">
-                Health Disclaimer
+                {t.legalHealth}
               </Link>
-              . Legal pages offer English and 简体中文.
+              {t.legalAfter}
             </span>
           </label>
 

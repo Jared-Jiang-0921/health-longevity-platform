@@ -32,7 +32,7 @@
 - 中文卡片写入 sitemap 的 `<loc>`。已经有英文稿的（`ln-static-1` 到 `ln-static-5`）同时给出英文 alternate。只有中文标题的上传卡片不另做英文译文页。
 - 栏目 `lastmod` 用公开说明日期 `2026-11-22`。已有摘要的单篇仍用条目自己的日期（`ln-static-1` 为 `2026-07-01`）。新补上说明的只有标题的卡片用 `2026-11-22` 和条目日期里较新的一天。
 - 登录和注册仍可打开，但 `noindex`，并且不写入 sitemap 和 `llms.txt` 的可引用网址。引用域名是 `https://www.healthlongevity.cn/`。`https://healthlongevityplatform.vercel.app/` 应整站 301 到这个规范域名的同一路径，不再作为公开入口。
-- 产品证据库、中医治未病、转化应用机会的公开页是栏目说明。逐条商品、体质辨识和机会条目不是公开可抓取语料，这次不为它们编造永久链接。`/products/…` 等没有预渲染文件的路径回退到 `spa-shell.html`（`noindex`，没有首页 canonical），不再回退到首页。
+- 产品证据库、中医治未病、转化应用机遇的公开页是栏目说明。逐条商品、体质辨识和机会条目不是公开可抓取语料，这次不为它们编造永久链接。`/products/…` 等没有预渲染文件的路径回退到 `spa-shell.html`（`noindex`，没有首页 canonical），不再回退到首页。
 - `/favicon.ico`、`/favicon.png`、`/favicon.svg`、`/apple-touch-icon.png` 在示例 Nginx 里用精确匹配按图片提供。资讯 Atom 在 `/longevity-news/feed.xml`。
 - `robots.txt` 仍是 `User-agent: *` / `Allow: /`，GPTBot、OAI-SearchBot、ChatGPT-User、Bytespider、DeepSeek 不单独收紧。这不表示这些系统已经引用本站。
 

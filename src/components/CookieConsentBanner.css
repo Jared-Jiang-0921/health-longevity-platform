@@ -33,11 +33,6 @@
   color: var(--color-primary);
 }
 
-.cookie-banner-zh {
-  display: block;
-  margin-top: 0.5rem;
-}
-
 .cookie-banner-actions {
   display: flex;
   flex-wrap: wrap;

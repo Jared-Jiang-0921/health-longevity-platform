@@ -238,11 +238,11 @@ export const SEO_PAGES = [
     priority: '0.6',
     index: true,
     title: {
-      zh: '转化应用机会 | 长健星图',
+      zh: '转化应用机遇 | 长健星图',
       en: 'Translation Opportunities | Longevity Atlas',
     },
     description: {
-      zh: '转化应用机会的栏目仍是计划。这一页说明以后会整理产业趋势、技术转化和风险提示。现在没有可以阅读的条目。',
+      zh: '转化应用机遇的栏目仍是计划。这一页说明以后会整理产业趋势、技术转化和风险提示。现在没有可以阅读的条目。',
       en: 'Translation columns are still a plan. This page describes how industry trends, technology transfer, and risk notes will be organized. There are no entries to read yet.',
     },
   },
