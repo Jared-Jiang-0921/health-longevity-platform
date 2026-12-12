@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import MessageBubble from './MessageBubble'
-import { streamConsultChat, fetchConsultSession, submitConsultFeedback, transcribeConsultAudio } from '../../lib/consultApi'
+import { streamConsultChat, fetchConsultSession, submitConsultFeedback, submitConsultEvalAudit, transcribeConsultAudio } from '../../lib/consultApi'
 import { fetchConsultProfile } from '../../lib/consultProfile'
 import { questionRequestsPersonalProfile } from '../../../lib/consultProfileGate.js'
 import { fetchConsultSources, findConsultUrls, consultLinkMessage } from '../../lib/consultLinks'
 import { stripBibliographySection, parseFollowups, normalizeFollowups, restoreStoredFollowups } from '../../lib/consultText'
 import { presentProfessionalAnswer, presentProfessionalAnswerResolved, professionalConsultNotices, professionalAnswerView } from '../../lib/consultCitationAudit'
-import { recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
+import { isCrisisConsultMessage, recordConsultAudit, recordConsultFeedback } from '../../lib/consultEvalRecord'
 import {
   blobToBase64,
   canAddAttachment,
@@ -106,7 +106,10 @@ function mapStoredMessage(row) {
     content: restored.content,
     sources: row.role === 'assistant' ? flattenStoredSources(row.sources) : [],
     blocked: Boolean(row.blocked),
-    downvoted: row.feedback_reason != null,
+    crisis: row.reply_kind === 'crisis',
+    replyKind: row.reply_kind || '',
+    feedbackRating: row.feedback_rating || (row.feedback_reason != null ? 'down' : ''),
+    downvoted: row.feedback_reason != null || row.feedback_rating === 'down' || row.feedback_rating === 'up',
     followups: restored.followups,
   }
 }
@@ -207,6 +210,11 @@ export default function ChatWindow({
       .then((data) => {
         if (cancelled) return
         const rows = Array.isArray(data.messages) ? data.messages.map(mapStoredMessage) : []
+        let lastUserId = ''
+        for (const row of rows) {
+          if (row.role === 'user') lastUserId = row.id || ''
+          if (isCrisisConsultMessage(row)) row.crisisUserMessageId = lastUserId
+        }
         setSessionId(data.session?.id || sessionIdProp)
         setMessages(rows)
       })
@@ -230,6 +238,15 @@ export default function ChatWindow({
       audit: result?.audit,
       retrievalError: message?.ragError,
     })
+    const sid = sessionRef.current || sessionId
+    if (token && sid && message?.id) {
+      submitConsultEvalAudit(token, {
+        sessionId: sid,
+        messageId: message.id,
+        audit: result?.audit,
+        retrievalError: message?.ragError,
+      }).catch(() => {})
+    }
   }
 
   useEffect(() => {
@@ -237,7 +254,7 @@ export default function ChatWindow({
     let cancelled = false
     const jobs = []
     messages.forEach((message, index) => {
-      if (message?.role !== 'assistant' || !message.content) return
+      if (message?.role !== 'assistant' || !message.content || isCrisisConsultMessage(message)) return
       const signature = auditSignature(messages, index, lang, sessionId)
       const cached = resolvedRef.current.get(signature)
       if (cached) {
@@ -272,16 +289,19 @@ export default function ChatWindow({
     }
   }, [messages, lang, isProfessional, sending, sessionId])
 
-  async function sendMessage(raw) {
+  async function sendMessage(raw, options = {}) {
     if (previewLocked) return
-    const pending = attachments
-    const text = String(raw || '').trim() || (pending.length ? (copy.attachDefault || '') : '')
-    if ((!text && !pending.length) || sending || attaching || !token || loadingHistory) return
+    const continuing = Boolean(options.crisisContinue && options.crisisUserMessageId)
+    const pending = continuing ? [] : attachments
+    const text = continuing
+      ? ''
+      : (String(raw || '').trim() || (pending.length ? (copy.attachDefault || '') : ''))
+    if ((!continuing && !text && !pending.length) || sending || attaching || !token || loadingHistory) return
     if (!quotaUnlimited && quotaRemaining === 0) {
       setError(copy.quotaExceeded || copy.sendFail)
       return
     }
-    const foundLinks = findConsultUrls(text)
+    const foundLinks = continuing ? { urls: [], overflow: false } : findConsultUrls(text)
     if (foundLinks.overflow) {
       setError(copy.linkTooMany || copy.linkFail || copy.sendFail)
       return
@@ -308,7 +328,7 @@ export default function ChatWindow({
     }
     setError('')
     setSending(true)
-    setMessages((prev) => [...prev, {
+    if (!continuing) setMessages((prev) => [...prev, {
       role: 'user',
       content: text,
       attachments: [
@@ -364,6 +384,8 @@ export default function ChatWindow({
         useHealthProfile: attachProfile,
         attachments: toApiAttachments(pending),
         linkSources,
+        crisisContinue: continuing,
+        crisisMessageId: options.crisisUserMessageId || '',
         signal: ac.signal,
         onMeta: (meta) => {
           if (meta.sessionId) {
@@ -409,7 +431,14 @@ export default function ChatWindow({
             }
             return next
           })
-          if (meta.blocked && meta.reason) {
+          if (meta.crisis) {
+            setMessages((prev) => {
+              const next = [...prev]
+              const last = next[next.length - 1]
+              if (last?.role === 'assistant') next[next.length - 1] = { ...last, crisis: true }
+              return next
+            })
+          } else if (meta.blocked && meta.reason) {
             setError(copy.blocked || meta.reason)
           }
         },
@@ -428,10 +457,13 @@ export default function ChatWindow({
         onDone: (data) => {
           onSessionTouched?.()
           if (data?.quota) onQuota?.(data.quota)
-          const cleaned = stripBibliographySection(assistant)
-          const chips = Array.isArray(data?.followups) && data.followups.length
-            ? normalizeFollowups(data.followups)
-            : parseFollowups(assistant)
+          const crisisDone = data?.stopReason === 'crisis'
+          const cleaned = crisisDone ? assistant : stripBibliographySection(assistant)
+          const chips = crisisDone
+            ? []
+            : (Array.isArray(data?.followups) && data.followups.length
+              ? normalizeFollowups(data.followups)
+              : parseFollowups(assistant))
           assistant = cleaned
           setMessages((prev) => {
             const next = [...prev]
@@ -440,9 +472,11 @@ export default function ChatWindow({
               next[next.length - 1] = {
                 ...last,
                 content: cleaned,
-                sources: pendingSources,
+                sources: crisisDone ? [] : pendingSources,
                 id: data?.messageId || last.id,
                 followups: chips,
+                crisis: crisisDone || last.crisis,
+                crisisUserMessageId: data?.userMessageId || last.crisisUserMessageId || '',
               }
             }
             return next
@@ -506,7 +540,7 @@ export default function ChatWindow({
         const evalId = randomEvalId()
         setMessages((prev) => {
           const last = prev[prev.length - 1]
-          if (last?.role !== 'assistant' || !String(last.content || '').trim() || last.evalId) return prev
+          if (last?.role !== 'assistant' || !String(last.content || '').trim() || last.evalId || isCrisisConsultMessage(last)) return prev
           pendingEvalRef.current.add(evalId)
           const next = [...prev]
           next[next.length - 1] = { ...last, evalId }
@@ -699,21 +733,22 @@ export default function ChatWindow({
     }
   }
 
-  async function downvote(messageId, reason) {
+  async function sendFeedback(messageId, reason, rating) {
     if (!token || !messageId) return
     const sid = sessionRef.current || sessionId
     if (!sid) return
     try {
-      await submitConsultFeedback(token, { sessionId: sid, messageId, reason: reason || '' })
-      recordConsultFeedback(reason || '')
+      await submitConsultFeedback(token, { sessionId: sid, messageId, reason: reason || '', rating })
+      if (rating !== 'up') recordConsultFeedback(reason || '')
       setMessages((prev) => prev.map((row) => (
-        row.id === messageId ? { ...row, downvoted: true } : row
+        row.id === messageId ? { ...row, downvoted: true, feedbackRating: rating } : row
       )))
     } catch (err) {
       if (err?.message && /Already reported|ALREADY_REPORTED|409/.test(err.message)) {
         setMessages((prev) => prev.map((row) => (
           row.id === messageId ? { ...row, downvoted: true } : row
         )))
+        setError(copy.feedbackExists || copy.downvoteDone)
         return
       }
       setError(err?.message || copy.downvoteFail || copy.sendFail)
@@ -752,10 +787,11 @@ export default function ChatWindow({
         ) : null}
         {loadingHistory ? null : messages.map((m, i) => {
           const streaming = sending && i === messages.length - 1
-          const signature = m.role === 'assistant' ? auditSignature(messages, i, lang, sessionId) : ''
+          const crisisReply = isCrisisConsultMessage(m)
+          const signature = m.role === 'assistant' && !crisisReply ? auditSignature(messages, i, lang, sessionId) : ''
           const resolved = signature && auditTick >= 0 ? resolvedRef.current.get(signature) : null
-          // 已知 / 未知只用于专业咨询。自我健康促进和中医不跑这层文献结构。
-          const gated = m.role === 'assistant' && isProfessional && !streaming
+          // 已知 / 未知只用于专业咨询。自我健康促进和中医不跑这层文献结构。危机求助信息不审计。
+          const gated = m.role === 'assistant' && isProfessional && !streaming && !crisisReply
             ? (resolved || presentProfessionalAnswer({
               question: questionBefore(messages, i),
               body: m.content || '',
@@ -807,9 +843,14 @@ export default function ChatWindow({
             filePrefix={copy.filePrefix}
             messageId={m.id}
             downvoted={Boolean(m.downvoted)}
-            canDownvote={m.role === 'assistant' && Boolean(m.id) && Boolean(m.content) && !(sending && i === messages.length - 1)}
-            onDownvote={downvote}
+            canDownvote={!crisisReply && m.role === 'assistant' && Boolean(m.id) && Boolean(m.content) && !(sending && i === messages.length - 1)}
+            onDownvote={(id, reason) => sendFeedback(id, reason, 'down')}
+            onHelpful={(id) => sendFeedback(id, '', 'up')}
+            crisis={crisisReply}
+            onCrisisContinue={m.crisisUserMessageId ? () => sendMessage('', { crisisContinue: true, crisisUserMessageId: m.crisisUserMessageId }) : undefined}
+            crisisContinueLabel={copy.crisisContinue}
             downvoteCopy={{
+              helpful: copy.helpful,
               down: copy.downvote,
               done: copy.downvoteDone,
               pick: copy.downvotePick,

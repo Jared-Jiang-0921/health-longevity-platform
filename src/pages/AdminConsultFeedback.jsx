@@ -21,7 +21,9 @@ export default function AdminConsultFeedback() {
   const t = {
     zh: {
       title: '咨询点踩',
-      note: '用户点「没用」的回答会列在这里，供抽查知识库和提示词。仅摘要，不含检查单全文。',
+      note: '默认只列出点踩。可切换查看「有帮助」。仅摘要，不含检查单全文。',
+      ratingDown: '点踩',
+      ratingUp: '有帮助',
       token: '整站管理 Token（可选）',
       tokenPh: '未配置时可留空，仅用管理员邮箱登录',
       refresh: '刷新',
@@ -48,7 +50,9 @@ export default function AdminConsultFeedback() {
     },
     en: {
       title: 'Consult downvotes',
-      note: 'Answers marked not helpful appear here. Summaries only.',
+      note: 'Downvotes are listed by default. Switch to view helpful marks. Summaries only.',
+      ratingDown: 'Not helpful',
+      ratingUp: 'Helpful',
       token: 'Site admin token (optional)',
       tokenPh: 'Leave empty if logged in as admin',
       refresh: 'Refresh',
@@ -79,6 +83,7 @@ export default function AdminConsultFeedback() {
   const [siteAdminToken, setSiteAdminToken] = useState(() =>
     typeof localStorage !== 'undefined' ? localStorage.getItem('site_admin_token') || '' : '',
   )
+  const [rating, setRating] = useState('down')
   const [offset, setOffset] = useState(0)
   const [list, setList] = useState([])
   const [total, setTotal] = useState(0)
@@ -109,7 +114,7 @@ export default function AdminConsultFeedback() {
     setLoading(true)
     setError('')
     try {
-      const data = await fetchConsultFeedbackAdmin(headers, { limit: LIMIT, offset })
+      const data = await fetchConsultFeedbackAdmin(headers, { limit: LIMIT, offset, rating })
       setList(Array.isArray(data.items) ? data.items : [])
       setTotal(typeof data.total === 'number' ? data.total : 0)
     } catch (err) {
@@ -119,7 +124,7 @@ export default function AdminConsultFeedback() {
     } finally {
       setLoading(false)
     }
-  }, [headers, offset, t.loadFail])
+  }, [headers, offset, rating, t.loadFail])
 
   useEffect(() => {
     if (!authLoading && user) load()
@@ -143,6 +148,13 @@ export default function AdminConsultFeedback() {
         </label>
       </p>
       <p>
+        <label>
+          <select value={rating} onChange={(e) => { setOffset(0); setRating(e.target.value) }}>
+            <option value="down">{t.ratingDown}</option>
+            <option value="up">{t.ratingUp}</option>
+          </select>
+        </label>
+        {' '}
         <button type="button" className="admin-users-btn secondary" onClick={load} disabled={loading}>
           {t.refresh}
         </button>

@@ -11,7 +11,7 @@ import { verifyTotpToken } from '../../lib/totp.js'
 import { createOAuthStore } from './oauth-store.mjs'
 import { auditConsultAnswerResolved, candidatesFromMeta, formatAuditedConsultText } from '../../src/lib/consultCitationAudit.js'
 import { loadProfessionalConsultBody } from '../../lib/consultProfileGate.js'
-import { recordConsultAudit } from '../../src/lib/consultEvalRecord.js'
+import { isCrisisConsultMessage, recordConsultAudit } from '../../src/lib/consultEvalRecord.js'
 
 const HOST = process.env.MCP_HOST || '127.0.0.1'
 const PORT = Number(process.env.MCP_PORT || 3002)
@@ -561,6 +561,7 @@ async function askConsult(token, args) {
   let meta = {}
   let blocked = ''
   let error = ''
+  let answerId = ''
   const dispatch = (name, dataStr) => {
     let data = {}
     try {
@@ -576,6 +577,7 @@ async function askConsult(token, args) {
       text += String(data.text)
     } else if (name === 'done') {
       if (data.sessionId) foundSession = String(data.sessionId)
+      if (data.messageId) answerId = String(data.messageId)
     } else if (name === 'error') {
       error = String(data.message || '咨询暂时失败')
     }
@@ -595,6 +597,10 @@ async function askConsult(token, args) {
     }
   }
   if (blocked) return { isError: true, text: blocked }
+  if (meta?.crisis || isCrisisConsultMessage({ crisis: meta?.crisis })) {
+    const parts = [text, foundSession ? `session_id: ${foundSession}` : ''].filter(Boolean)
+    return { isError: false, text: parts.join('\n') }
+  }
   if (error && !text) return { isError: true, text: error }
   if (!text) return { isError: true, text: '咨询没有返回内容，请再试一次。' }
   const clipped = text.slice(0, 12000)
@@ -602,6 +608,27 @@ async function askConsult(token, args) {
   const audited = await auditConsultAnswerResolved({ question, body: clipped, candidates, lang: chatBody.lang })
   const retrievalError = meta?.rag?.error == null ? '' : String(meta.rag.error)
   recordConsultAudit({ audit: audited.audit, retrievalError })
+  if (answerId && foundSession) {
+    try {
+      await fetch(`${CONSULT_UPSTREAM}/api/ai/eval-audit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          sessionId: foundSession,
+          messageId: answerId,
+          candidateCount: Number(audited.audit?.candidateCount) || 0,
+          referenceCount: Number(audited.audit?.referenceCount) || 0,
+          droppedUnusedOrIrrelevant: Number(audited.audit?.droppedUnusedOrIrrelevant) || 0,
+          retrievalError: Boolean(retrievalError),
+        }),
+      })
+    } catch {
+      /* 计数上报失败不影响已经生成的回答 */
+    }
+  }
   const visible = formatAuditedConsultText(audited, chatBody.lang, { retrievalError })
   const parts = [
     visible,

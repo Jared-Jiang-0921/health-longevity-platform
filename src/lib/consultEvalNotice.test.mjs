@@ -9,6 +9,7 @@ import {
 import {
   consultAuditSnapshot,
   consultFeedbackSnapshot,
+  isCrisisConsultMessage,
   recordConsultAudit,
   recordConsultFeedback,
   summarizeConsultFeedback,
@@ -230,4 +231,13 @@ test('default audit record writes the prefix and the snapshot only', () => {
     droppedUnusedOrIrrelevant: 1,
     retrievalError: false,
   })
+})
+
+test('crisis replies are not treated as citation-audit answers', () => {
+  assert.equal(isCrisisConsultMessage({ crisis: true, content: '请联系当地心理援助热线' }), true)
+  assert.equal(isCrisisConsultMessage({ replyKind: 'crisis' }), true)
+  assert.equal(isCrisisConsultMessage({ reply_kind: 'crisis' }), true)
+  assert.equal(isCrisisConsultMessage({ role: 'assistant', content: '普通回答' }), false)
+  const audited = formatAuditedConsultText({ body: '普通回答', references: [] }, 'zh')
+  assert.match(audited, /本节未附参考文献/)
 })

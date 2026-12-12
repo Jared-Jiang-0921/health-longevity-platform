@@ -197,7 +197,7 @@ export default function AdminConsultReviews() {
               <tr key={row.id}>
                 <td>{fmtTime(row.created_at)}</td>
                 <td>{t[row.status] || row.status}</td>
-                <td className="cell-mono">{row.reason}</td>
+                <td className="cell-mono">{row.reason === 'crisis_risk' ? '危机风险分流' : row.reason === 'crisis_continued' ? '危机分流后继续咨询' : row.reason}</td>
                 <td className="cell-mono">{row.user_id || '—'}</td>
                 <td>{row.payload?.message || '—'}</td>
                 <td>

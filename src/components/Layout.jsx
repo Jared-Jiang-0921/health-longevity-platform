@@ -29,6 +29,7 @@ const adminFooterItems = [
   { path: '/ops/consult-reviews', label: { zh: '咨询审核', en: 'Consult Review' } },
   { path: '/ops/consult-quota', label: { zh: '咨询额度', en: 'Consult Quota' } },
   { path: '/ops/consult-feedback', label: { zh: '咨询点踩', en: 'Consult Feedback' } },
+  { path: '/ops/consult-improvement', label: { zh: '改进线索', en: 'Improvement clues' } },
   { path: '/ops/consult-knowledge', label: { zh: '咨询知识', en: 'Consult Knowledge' } },
 ]
 

@@ -50,6 +50,11 @@ export function recordConsultFeedback(reason, sink) {
   return emit(consultFeedbackSnapshot(reason), sink)
 }
 
+export function isCrisisConsultMessage(message) {
+  if (!message || typeof message !== 'object') return false
+  return message.crisis === true || message.replyKind === 'crisis' || message.reply_kind === 'crisis'
+}
+
 /**
  * 用当前接口已经返回的这一页做计数。不新增存储，也不把问题或回答抄进汇总。
  */

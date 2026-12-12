@@ -2,6 +2,7 @@
  * AI 咨询 SSE 客户端。默认请求同域 /api/ai/*（由 Nginx / Vite 反代到咨询后端）。
  */
 import { buildConsultChatPayload } from '../../lib/consultLinkText.js'
+import { consultAuditSnapshot } from './consultEvalRecord.js'
 import {
   buildKnowledgeCandidateBody,
   buildKnowledgeReviewBody,
@@ -131,7 +132,7 @@ export async function grantConsultQuota(headers, body) {
   return parseJsonRes(res)
 }
 
-export async function submitConsultFeedback(token, { sessionId, messageId, reason = '' }) {
+export async function submitConsultFeedback(token, { sessionId, messageId, reason = '', rating = 'down' }) {
   const res = await fetch(aiUrl('/api/ai/feedback'), {
     method: 'POST',
     headers: {
@@ -139,15 +140,37 @@ export async function submitConsultFeedback(token, { sessionId, messageId, reaso
       Authorization: `Bearer ${token}`,
       Accept: 'application/json',
     },
-    body: JSON.stringify({ sessionId, messageId, reason }),
+    body: JSON.stringify({ sessionId, messageId, reason, rating: rating === 'up' ? 'up' : 'down' }),
   })
   return parseJsonRes(res)
 }
 
-export async function fetchConsultFeedbackAdmin(headers, { limit = 30, offset = 0 } = {}) {
+export async function submitConsultEvalAudit(token, { sessionId, messageId, audit, retrievalError }) {
+  const snap = consultAuditSnapshot({ audit, retrievalError })
+  const res = await fetch(aiUrl('/api/ai/eval-audit'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sessionId,
+      messageId,
+      candidateCount: snap.candidateCount,
+      referenceCount: snap.referenceCount,
+      droppedUnusedOrIrrelevant: snap.droppedUnusedOrIrrelevant,
+      retrievalError: snap.retrievalError,
+    }),
+  })
+  return parseJsonRes(res)
+}
+
+export async function fetchConsultFeedbackAdmin(headers, { limit = 30, offset = 0, rating = 'down' } = {}) {
   const qs = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
+    rating: rating === 'up' ? 'up' : 'down',
   })
   const res = await fetch(aiUrl(`/api/ai/admin/feedback?${qs}`), {
     headers: {
@@ -155,6 +178,41 @@ export async function fetchConsultFeedbackAdmin(headers, { limit = 30, offset = 
       'Cache-Control': 'no-cache',
       ...headers,
     },
+  })
+  return parseJsonRes(res)
+}
+
+export async function fetchConsultImprovementItems(headers, query = {}) {
+  const qs = new URLSearchParams()
+  if (query.status) qs.set('status', query.status)
+  if (query.signal) qs.set('signal', query.signal)
+  if (query.topic) qs.set('topic', query.topic)
+  qs.set('limit', String(query.limit || 30))
+  qs.set('offset', String(query.offset || 0))
+  const res = await fetch(aiUrl(`/api/ai/admin/improvement-items?${qs}`), {
+    headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', ...headers },
+  })
+  return parseJsonRes(res)
+}
+
+export async function fetchConsultImprovementWeekly(headers, week = '') {
+  const qs = new URLSearchParams()
+  if (week) qs.set('week', week)
+  const res = await fetch(aiUrl(`/api/ai/admin/improvement-weekly?${qs}`), {
+    headers: { Accept: 'application/json', 'Cache-Control': 'no-cache', ...headers },
+  })
+  return parseJsonRes(res)
+}
+
+export async function reviewConsultImprovementItem(headers, id, { decision, note }) {
+  const res = await fetch(aiUrl(`/api/ai/admin/improvement-items/${encodeURIComponent(id)}`), {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...headers,
+    },
+    body: JSON.stringify({ decision, reviewNote: note || '' }),
   })
   return parseJsonRes(res)
 }
@@ -290,6 +348,8 @@ export async function fetchConsultSession(token, sessionId) {
  *   useHealthProfile?: boolean,
  *   attachments?: Array<object>,
  *   linkSources?: Array<object>,
+ *   crisisContinue?: boolean,
+ *   crisisMessageId?: string,
  *   signal?: AbortSignal,
  *   onMeta?: (data: object) => void,
  *   onDelta?: (text: string) => void,
@@ -311,6 +371,8 @@ export async function streamConsultChat(opts) {
     useHealthProfile = false,
     attachments = [],
     linkSources = [],
+    crisisContinue = false,
+    crisisMessageId = '',
     signal,
     onMeta,
     onDelta,
@@ -339,6 +401,8 @@ export async function streamConsultChat(opts) {
         useHealthProfile,
         attachments,
         linkSources,
+        crisisContinue,
+        crisisMessageId,
       })),
       signal,
     })

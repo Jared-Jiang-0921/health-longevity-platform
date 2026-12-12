@@ -34,7 +34,11 @@ export default function MessageBubble({
   downvoted,
   canDownvote,
   onDownvote,
+  onHelpful,
   downvoteCopy,
+  crisis,
+  onCrisisContinue,
+  crisisContinueLabel,
 }) {
   const [openCite, setOpenCite] = useState(null)
   const [exporting, setExporting] = useState(false)
@@ -209,56 +213,68 @@ export default function MessageBubble({
             <button type="button" className="msg-export-btn" onClick={onDownload} disabled={exporting}>
               {exporting ? (downloadBusy || '正在生成…') : (downloadLabel || '下载 Word / WPS')}
             </button>
+            {crisis && onCrisisContinue ? (
+              <button type="button" className="msg-export-btn" onClick={onCrisisContinue}>
+                {crisisContinueLabel || '继续普通咨询'}
+              </button>
+            ) : null}
             {canDownvote ? (
               downvoted ? (
                 <span className="msg-downvote-done">{downvoteCopy?.done || '已记录'}</span>
-              ) : pickingDown ? (
-                <span className="msg-downvote-reasons">
-                  <span className="msg-downvote-pick">{downvoteCopy?.pick || ''}</span>
-                  {['off_topic', 'no_source', 'too_long', 'unclear', 'other'].map((key) => (
+              ) : (
+                <>
+                  <button type="button" className="msg-export-btn" onClick={() => onHelpful?.(messageId)}>
+                    {downvoteCopy?.helpful || '有帮助'}
+                  </button>
+                  {pickingDown ? (
+                    <span className="msg-downvote-reasons">
+                      <span className="msg-downvote-pick">{downvoteCopy?.pick || ''}</span>
+                      {['off_topic', 'no_source', 'too_long', 'unclear', 'other'].map((key) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className="msg-export-btn"
+                          disabled={savingDown}
+                          onClick={async () => {
+                            setSavingDown(true)
+                            try {
+                              await onDownvote?.(messageId, key)
+                            } finally {
+                              setSavingDown(false)
+                              setPickingDown(false)
+                            }
+                          }}
+                        >
+                          {downvoteCopy?.[key] || key}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        className="msg-export-btn"
+                        disabled={savingDown}
+                        onClick={async () => {
+                          setSavingDown(true)
+                          try {
+                            await onDownvote?.(messageId, '')
+                          } finally {
+                            setSavingDown(false)
+                            setPickingDown(false)
+                          }
+                        }}
+                      >
+                        {downvoteCopy?.skip || '不选原因'}
+                      </button>
+                    </span>
+                  ) : (
                     <button
-                      key={key}
                       type="button"
                       className="msg-export-btn"
-                      disabled={savingDown}
-                      onClick={async () => {
-                        setSavingDown(true)
-                        try {
-                          await onDownvote?.(messageId, key)
-                        } finally {
-                          setSavingDown(false)
-                          setPickingDown(false)
-                        }
-                      }}
+                      onClick={() => setPickingDown(true)}
                     >
-                      {downvoteCopy?.[key] || key}
+                      {downvoteCopy?.down || '没用'}
                     </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="msg-export-btn"
-                    disabled={savingDown}
-                    onClick={async () => {
-                      setSavingDown(true)
-                      try {
-                        await onDownvote?.(messageId, '')
-                      } finally {
-                        setSavingDown(false)
-                        setPickingDown(false)
-                      }
-                    }}
-                  >
-                    {downvoteCopy?.skip || '不选原因'}
-                  </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="msg-export-btn"
-                  onClick={() => setPickingDown(true)}
-                >
-                  {downvoteCopy?.down || '没用'}
-                </button>
+                  )}
+                </>
               )
             ) : null}
             {exportError ? <span className="msg-export-error">{exportError}</span> : null}
