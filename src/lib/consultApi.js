@@ -267,6 +267,89 @@ export function rejectConsultKnowledgeCandidate(headers, id, note) {
   return postKnowledgeCandidateReview(headers, id, 'reject', note)
 }
 
+async function adminJson(headers, url, options = {}) {
+  const res = await fetch(aiUrl(url), {
+    ...options,
+    headers: {
+      Accept: 'application/json',
+      'Cache-Control': 'no-cache',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...headers,
+    },
+  })
+  return parseJsonRes(res)
+}
+
+export function approveConsultKnowledgeDraft(headers, id) {
+  return adminJson(headers, `/api/ai/admin/knowledge-candidates/${encodeURIComponent(id)}/approve-draft`, { method: 'POST', body: '{}' })
+}
+
+export function markConsultKnowledgeUpdate(headers, id, registryId) {
+  return adminJson(headers, `/api/ai/admin/knowledge-candidates/${encodeURIComponent(id)}/mark-update`, {
+    method: 'POST',
+    body: JSON.stringify({ registryId }),
+  })
+}
+
+export function setConsultKnowledgeMayChange(headers, id, value) {
+  return adminJson(headers, `/api/ai/admin/knowledge-candidates/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ may_change_conclusion: Boolean(value) }),
+  })
+}
+
+export function fetchLiteratureTopics(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-topics')
+}
+
+export function updateLiteratureTopic(headers, id, patch) {
+  return adminJson(headers, `/api/ai/admin/literature-topics/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch || {}),
+  })
+}
+
+export function runLiteratureMonitor(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-monitor/run', { method: 'POST', body: '{}' })
+}
+
+export function fetchLiteratureMonitorRuns(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-monitor/runs')
+}
+
+export function fetchLiteratureRegistry(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-registry')
+}
+
+export function fetchLiteratureAlerts(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-integrity/alerts')
+}
+
+export function runLiteratureIntegrity(headers) {
+  return adminJson(headers, '/api/ai/admin/literature-integrity/run', { method: 'POST', body: '{}' })
+}
+
+export function fetchEvidenceCards(headers, query = {}) {
+  const qs = new URLSearchParams()
+  if (query.status) qs.set('status', query.status)
+  if (query.topic) qs.set('topic', query.topic)
+  return adminJson(headers, `/api/ai/admin/evidence-cards?${qs}`)
+}
+
+export function updateEvidenceCard(headers, id, patch) {
+  return adminJson(headers, `/api/ai/admin/evidence-cards/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch || {}),
+  })
+}
+
+export function transferImprovementItem(headers, id, body) {
+  return adminJson(headers, `/api/ai/admin/improvement-items/${encodeURIComponent(id)}/transfer`, {
+    method: 'POST',
+    body: JSON.stringify(body || {}),
+  })
+}
+
 export async function updateConsultReview(headers, id, body) {
   const res = await fetch(aiUrl(`/api/ai/admin/reviews/${encodeURIComponent(id)}`), {
     method: 'PATCH',

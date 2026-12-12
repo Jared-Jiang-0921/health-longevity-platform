@@ -3,9 +3,13 @@ import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import {
   approveConsultKnowledgeCandidate,
+  approveConsultKnowledgeDraft,
   createConsultKnowledgeCandidate,
   fetchConsultKnowledgeCandidates,
+  fetchLiteratureRegistry,
+  markConsultKnowledgeUpdate,
   rejectConsultKnowledgeCandidate,
+  setConsultKnowledgeMayChange,
 } from '../lib/consultApi'
 import {
   KNOWLEDGE_APPROVAL_EFFECT,
@@ -58,7 +62,7 @@ export default function AdminConsultKnowledge() {
   const t = {
     zh: {
       title: '咨询知识候选',
-      warn: '通过或拒绝只记下这次人工审核。通过不会写入咨询检索库，不会训练模型，也不会收录对话、点踩或健康档案。已通过的条目给出一段可复制的证据片段，供日后单独加到公开证据页或 CHECKED_PRIMARIES。安全拦截仍在「咨询审核」，不是这一页。',
+      warn: '通过、拒绝、生成证据卡草稿或标记更新，都不会写入咨询检索库，也不会改变回答。通过不会训练模型，也不会收录对话、点踩或健康档案。已通过的条目给出一段可复制的证据片段，供日后单独加到公开证据页或 CHECKED_PRIMARIES。安全拦截仍在「咨询审核」，不是这一页。',
       blocked: '这个页面只记录人工审核，不能在会写入咨询检索库时继续操作。',
       token: '整站管理 Token（可选）',
       tokenPh: '未配置时可留空，仅用管理员邮箱登录',
@@ -105,7 +109,7 @@ export default function AdminConsultKnowledge() {
     },
     en: {
       title: 'Consult knowledge candidates',
-      warn: 'Approve and reject only record this human review. Approval does not write the consult retrieval store, train a model, or ingest chats, downvotes, or health archives. Approved rows show a snippet to copy into a public evidence page or CHECKED_PRIMARIES in a separate change. Safety intercepts stay on Consult Review.',
+      warn: 'Approve, reject, draft an evidence card, or mark an update. None of these write the consult retrieval store or change answers. Approval does not train a model or ingest chats, downvotes, or health archives. Approved rows show a snippet to copy into a public evidence page or CHECKED_PRIMARIES in a separate change. Safety intercepts stay on Consult Review.',
       blocked: 'This page only records a human review and cannot continue if approval would write the retrieval store.',
       token: 'Site admin token (optional)',
       tokenPh: 'Leave empty if logged in as admin',
@@ -168,6 +172,12 @@ export default function AdminConsultKnowledge() {
   const [notice, setNotice] = useState('')
   const [reviewNotes, setReviewNotes] = useState({})
   const [copiedId, setCopiedId] = useState('')
+  const [topic, setTopic] = useState('')
+  const [source, setSource] = useState('')
+  const [publicationType, setPublicationType] = useState('')
+  const [mark, setMark] = useState('')
+  const [registry, setRegistry] = useState([])
+  const [registryChoice, setRegistryChoice] = useState({})
 
   const token = getToken()
   const headers = useMemo(() => {
@@ -191,7 +201,9 @@ export default function AdminConsultKnowledge() {
     setLoading(true)
     setError('')
     try {
-      const data = await fetchConsultKnowledgeCandidates(headers, { status, limit: LIMIT, offset })
+      const data = await fetchConsultKnowledgeCandidates(headers, {
+        status, limit: LIMIT, offset, topic, source, publicationType, mark,
+      })
       const items = Array.isArray(data?.items) ? data.items.map(presentKnowledgeCandidate) : []
       const reported = Number(data?.total)
       setList(items)
@@ -203,11 +215,16 @@ export default function AdminConsultKnowledge() {
     } finally {
       setLoading(false)
     }
-  }, [headers, offset, status, t.loadFail])
+  }, [headers, mark, offset, publicationType, source, status, t.loadFail, topic])
 
   useEffect(() => {
-    if (!authLoading && user) load()
-  }, [authLoading, load, user])
+    if (!authLoading && user) {
+      load()
+      fetchLiteratureRegistry(headers).then((data) => {
+        setRegistry(Array.isArray(data?.items) ? data.items : [])
+      }).catch(() => setRegistry([]))
+    }
+  }, [authLoading, headers, load, user])
 
   async function onCreate(event) {
     event.preventDefault()
@@ -245,6 +262,57 @@ export default function AdminConsultKnowledge() {
       else await rejectConsultKnowledgeCandidate(headers, id, note)
       setReviewNotes((prev) => ({ ...prev, [id]: '' }))
       setNotice(action === 'approve' ? t.approvedOk : t.rejectedOk)
+      await load()
+    } catch (err) {
+      setError(err.message || t.reviewFail)
+    } finally {
+      setSavingId('')
+    }
+  }
+
+  async function decideDraft(id) {
+    if (!id || savingId) return
+    setSavingId(id)
+    setError('')
+    setNotice('')
+    try {
+      await approveConsultKnowledgeDraft(headers, id)
+      setNotice(lang === 'en'
+        ? 'Draft evidence card created. It is not in answers or the retrieval store.'
+        : '已通过并生成证据卡草稿。草稿未进入回答，检索库没有变化。')
+      await load()
+    } catch (err) {
+      setError(err.message || t.reviewFail)
+    } finally {
+      setSavingId('')
+    }
+  }
+
+  async function decideMark(id) {
+    const registryId = registryChoice[id]
+    if (!id || !registryId || savingId) return
+    setSavingId(id)
+    setError('')
+    setNotice('')
+    try {
+      await markConsultKnowledgeUpdate(headers, id, registryId)
+      setNotice(lang === 'en'
+        ? 'Marked for update. The registered paper and answers are unchanged.'
+        : '已标记需要更新。已收录文献和回答都没有改。')
+      await load()
+    } catch (err) {
+      setError(err.message || t.reviewFail)
+    } finally {
+      setSavingId('')
+    }
+  }
+
+  async function toggleMayChange(row) {
+    if (!row.id || savingId) return
+    setSavingId(row.id)
+    setError('')
+    try {
+      await setConsultKnowledgeMayChange(headers, row.id, !row.may_change_conclusion)
       await load()
     } catch (err) {
       setError(err.message || t.reviewFail)
@@ -394,6 +462,39 @@ export default function AdminConsultKnowledge() {
           </select>
         </label>
         {' '}
+        <label>
+          {lang === 'en' ? 'Topic' : '主题'}
+          {' '}
+          <input value={topic} onChange={(e) => { setOffset(0); setTopic(e.target.value) }} style={{ width: '8rem' }} />
+        </label>
+        {' '}
+        <label>
+          {lang === 'en' ? 'Source' : '来源'}
+          {' '}
+          <select value={source} onChange={(e) => { setOffset(0); setSource(e.target.value) }}>
+            <option value="">{lang === 'en' ? 'All' : '全部'}</option>
+            <option value="weekly_monitor">{lang === 'en' ? 'Weekly monitor' : '每周监测'}</option>
+            <option value="manual">{lang === 'en' ? 'Manual' : '人工提交'}</option>
+            <option value="improvement_item">{lang === 'en' ? 'Improvement clue' : '改进线索'}</option>
+          </select>
+        </label>
+        {' '}
+        <label>
+          {lang === 'en' ? 'Publication type' : '出版类型'}
+          {' '}
+          <input value={publicationType} onChange={(e) => { setOffset(0); setPublicationType(e.target.value) }} style={{ width: '10rem' }} />
+        </label>
+        {' '}
+        <label>
+          {lang === 'en' ? 'Flag' : '标记'}
+          {' '}
+          <select value={mark} onChange={(e) => { setOffset(0); setMark(e.target.value) }}>
+            <option value="">{lang === 'en' ? 'All' : '全部'}</option>
+            <option value="may_change">{lang === 'en' ? 'May change a conclusion' : '可能改变结论'}</option>
+            <option value="integrity">{lang === 'en' ? 'Retraction or correction' : '撤稿或更正'}</option>
+          </select>
+        </label>
+        {' '}
         <button type="button" className="admin-users-btn secondary" onClick={load} disabled={loading}>
           {t.refresh}
         </button>
@@ -410,15 +511,20 @@ export default function AdminConsultKnowledge() {
               <th>{t.kind}</th>
               <th>{t.titleField}</th>
               <th>{t.identifiers}</th>
+              <th>{lang === 'en' ? 'Published' : '出版日期'}</th>
+              <th>{lang === 'en' ? 'Type' : '出版类型'}</th>
+              <th>{lang === 'en' ? 'Topic' : '主题'}</th>
+              <th>{lang === 'en' ? 'Source' : '来源'}</th>
+              <th>{lang === 'en' ? 'Flags' : '标记'}</th>
               <th>{t.note}</th>
               <th>{t.action}</th>
             </tr>
           </thead>
           <tbody>
             {loading && !list.length ? (
-              <tr><td colSpan={7}>…</td></tr>
+              <tr><td colSpan={12}>…</td></tr>
             ) : list.length === 0 ? (
-              <tr><td colSpan={7}>{t.empty}</td></tr>
+              <tr><td colSpan={12}>{t.empty}</td></tr>
             ) : list.map((row) => (
               <Fragment key={row.id || row.title}>
                 <tr>
@@ -435,6 +541,19 @@ export default function AdminConsultKnowledge() {
                   <td>{row.kind === 'paper' ? t.paper : row.kind === 'case' ? t.case : '—'}</td>
                   <td>{row.title || '—'}</td>
                   <td><CitationLine row={row} /></td>
+                  <td>{row.pub_date || '—'}</td>
+                  <td>{(row.publication_types || []).join('、') || '—'}</td>
+                  <td>{row.topic_slug || '—'}</td>
+                  <td>{{
+                    weekly_monitor: lang === 'en' ? 'Weekly monitor' : '每周监测',
+                    manual: lang === 'en' ? 'Manual' : '人工提交',
+                    improvement_item: lang === 'en' ? 'Improvement clue' : '改进线索',
+                  }[row.discovered_by] || '—'}</td>
+                  <td>
+                    {row.may_change_conclusion ? (lang === 'en' ? 'May change a conclusion' : '可能改变结论') : ''}
+                    {row.integrity_flag && row.integrity_flag !== 'none' ? ` ${row.integrity_flag}` : ''}
+                    {!row.may_change_conclusion && (!row.integrity_flag || row.integrity_flag === 'none') ? '—' : ''}
+                  </td>
                   <td className="admin-knowledge-note">{row.note || '—'}</td>
                   <td>
                     {row.status !== 'approved' ? (
@@ -457,6 +576,43 @@ export default function AdminConsultKnowledge() {
                         {t.reject}
                       </button>
                     ) : null}
+                    <button
+                      type="button"
+                      className="admin-users-btn small secondary"
+                      disabled={!row.id || savingId === row.id}
+                      onClick={() => decideDraft(row.id)}
+                    >
+                      {lang === 'en' ? 'Approve and draft card' : '通过并生成证据卡草稿'}
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-users-btn small secondary"
+                      disabled={!row.id || savingId === row.id}
+                      onClick={() => toggleMayChange(row)}
+                    >
+                      {row.may_change_conclusion
+                        ? (lang === 'en' ? 'Clear flag' : '取消可能改变结论')
+                        : (lang === 'en' ? 'May change a conclusion' : '可能改变结论')}
+                    </button>
+                    <select
+                      value={registryChoice[row.id] || ''}
+                      onChange={(e) => setRegistryChoice((prev) => ({ ...prev, [row.id]: e.target.value }))}
+                    >
+                      <option value="">{lang === 'en' ? 'Registered paper' : '已收录文献'}</option>
+                      {registry.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.pmid || item.doi} {item.title}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      className="admin-users-btn small secondary"
+                      disabled={!row.id || !registryChoice[row.id] || savingId === row.id}
+                      onClick={() => decideMark(row.id)}
+                    >
+                      {lang === 'en' ? 'Mark as update' : '标记需要更新'}
+                    </button>
                     <input
                       className="admin-knowledge-review-note"
                       value={reviewNotes[row.id] || ''}
@@ -469,7 +625,7 @@ export default function AdminConsultKnowledge() {
                 </tr>
                 {row.status === 'approved' ? (
                   <tr className="admin-hq-detail-row">
-                    <td colSpan={7}>
+                    <td colSpan={12}>
                       <div className="admin-knowledge-snippet">
                         <p>{t.snippetLead}</p>
                         {row.evidence_snippet ? (
@@ -492,6 +648,14 @@ export default function AdminConsultKnowledge() {
                           <p>{t.snippetMissing}</p>
                         )}
                       </div>
+                    </td>
+                  </tr>
+                ) : null}
+                {row.abstract ? (
+                  <tr>
+                    <td colSpan={12}>
+                      <p>{lang === 'en' ? 'Abstract, visible to reviewers only' : '摘要只给审核人看'}</p>
+                      <p>{row.abstract}</p>
                     </td>
                   </tr>
                 ) : null}

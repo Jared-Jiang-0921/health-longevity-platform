@@ -31,6 +31,8 @@ const adminFooterItems = [
   { path: '/ops/consult-feedback', label: { zh: '咨询点踩', en: 'Consult Feedback' } },
   { path: '/ops/consult-improvement', label: { zh: '改进线索', en: 'Improvement clues' } },
   { path: '/ops/consult-knowledge', label: { zh: '咨询知识', en: 'Consult Knowledge' } },
+  { path: '/ops/consult-evidence-cards', label: { zh: '证据卡草稿', en: 'Evidence drafts' } },
+  { path: '/ops/literature-followup', label: { zh: '文献跟进', en: 'Literature follow-up' } },
 ]
 
 const I18N = {

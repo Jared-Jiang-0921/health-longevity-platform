@@ -5,7 +5,9 @@ import {
   fetchConsultImprovementItems,
   fetchConsultImprovementWeekly,
   reviewConsultImprovementItem,
+  transferImprovementItem,
 } from '../lib/consultApi'
+import { TOPIC_SLUGS, buildImprovementTransferBody } from '../lib/consultLiterature'
 import './AdminUsers.css'
 
 const DECISIONS = [
@@ -39,6 +41,7 @@ export default function AdminConsultImprovement() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [drafts, setDrafts] = useState({})
+  const [transfers, setTransfers] = useState({})
 
   const token = getToken()
   const headers = useMemo(() => {
@@ -68,6 +71,18 @@ export default function AdminConsultImprovement() {
   useEffect(() => {
     if (!authLoading && user) load()
   }, [authLoading, user, load])
+
+  async function transfer(row) {
+    const form = transfers[row.id] || {}
+    setError('')
+    try {
+      const body = buildImprovementTransferBody(form)
+      await transferImprovementItem(headers, row.id, body)
+      await load()
+    } catch (err) {
+      setError(err.message || (zh ? '转入失败' : 'Could not transfer'))
+    }
+  }
 
   async function save(id) {
     const draft = drafts[id] || {}
@@ -206,6 +221,36 @@ export default function AdminConsultImprovement() {
                         <button type="button" className="admin-users-btn small" onClick={() => save(row.id)}>
                           {zh ? '只记录' : 'Record only'}
                         </button>
+                        {row.decision === 'add_literature' && !row.transferred_candidate_id ? (
+                          <div>
+                            <input
+                              placeholder="PMID"
+                              value={(transfers[row.id] || {}).pmid || ''}
+                              onChange={(e) => setTransfers((prev) => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), pmid: e.target.value } }))}
+                            />
+                            <input
+                              placeholder="DOI"
+                              value={(transfers[row.id] || {}).doi || ''}
+                              onChange={(e) => setTransfers((prev) => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), doi: e.target.value } }))}
+                            />
+                            <input
+                              placeholder={zh ? '标题' : 'Title'}
+                              value={(transfers[row.id] || {}).title || ''}
+                              onChange={(e) => setTransfers((prev) => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), title: e.target.value } }))}
+                            />
+                            <select
+                              value={(transfers[row.id] || {}).topic_slug || ''}
+                              onChange={(e) => setTransfers((prev) => ({ ...prev, [row.id]: { ...(prev[row.id] || {}), topic_slug: e.target.value } }))}
+                            >
+                              <option value="">{zh ? '主题' : 'Topic'}</option>
+                              {TOPIC_SLUGS.map((slug) => <option key={slug} value={slug}>{slug}</option>)}
+                            </select>
+                            <button type="button" className="admin-users-btn small secondary" onClick={() => transfer(row)}>
+                              {zh ? '转入知识候选' : 'Move to candidates'}
+                            </button>
+                          </div>
+                        ) : null}
+                        {row.transferred_candidate_id ? <div>{zh ? '已转入候选' : 'Transferred'}</div> : null}
                       </td>
                     </tr>
                   )

@@ -62,7 +62,27 @@ export function buildKnowledgeCandidateBody(input) {
   return { title, kind, pmid, doi, url, note }
 }
 
-export function knowledgeCandidateListQuery({ status = '', limit = 30, offset = 0 } = {}) {
+const LITERATURE_SOURCES = ['weekly_monitor', 'manual', 'improvement_item']
+const LITERATURE_MARKS = ['may_change', 'integrity']
+
+function stringList(value, max = 8) {
+  if (!Array.isArray(value)) return []
+  return value
+    .filter((item) => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, max)
+}
+
+export function knowledgeCandidateListQuery({
+  status = '',
+  limit = 30,
+  offset = 0,
+  topic = '',
+  source = '',
+  publicationType = '',
+  mark = '',
+} = {}) {
   const params = new URLSearchParams()
   const next = typeof status === 'string' ? status.trim() : ''
   if (KNOWLEDGE_CANDIDATE_STATUSES.includes(next)) params.set('status', next)
@@ -72,6 +92,12 @@ export function knowledgeCandidateListQuery({ status = '', limit = 30, offset = 
   const safeOffset = Number.isFinite(off) ? Math.min(100000, Math.max(0, Math.floor(off))) : 0
   params.set('limit', String(safeLimit))
   params.set('offset', String(safeOffset))
+  if (typeof topic === 'string' && topic.trim()) params.set('topic', topic.trim().slice(0, 80))
+  if (LITERATURE_SOURCES.includes(source)) params.set('source', source)
+  if (typeof publicationType === 'string' && publicationType.trim()) {
+    params.set('publicationType', publicationType.trim().slice(0, 80))
+  }
+  if (LITERATURE_MARKS.includes(mark)) params.set('mark', mark)
   return params
 }
 
@@ -122,6 +148,20 @@ export function presentKnowledgeCandidate(row) {
     reviewed_at: shortStamp(source.reviewed_at),
     reviewer_id: shortId(source.reviewer_id),
     evidence_snippet: approvedSnippet(status, source.evidence_snippet),
+    source_dbs: stringList(source.source_dbs),
+    pub_date: typeof source.pub_date === 'string' ? source.pub_date.trim().slice(0, 40) : '',
+    publication_types: stringList(source.publication_types),
+    topic_slug: typeof source.topic_slug === 'string' ? source.topic_slug.trim().slice(0, 80) : '',
+    discovered_at: shortStamp(source.discovered_at),
+    discovered_by: LITERATURE_SOURCES.includes(source.discovered_by) ? source.discovered_by : '',
+    abstract: typeof source.abstract === 'string' ? source.abstract.trim().slice(0, 4000) : '',
+    may_change_conclusion: source.may_change_conclusion === true,
+    integrity_flag: ['none', 'corrected', 'retracted', 'expression_of_concern'].includes(source.integrity_flag)
+      ? source.integrity_flag
+      : 'none',
+    ingested: source.ingested === true,
+    evidence_card_id: shortId(source.evidence_card_id),
+    updates_registry_id: shortId(source.updates_registry_id),
   }
 }
 
