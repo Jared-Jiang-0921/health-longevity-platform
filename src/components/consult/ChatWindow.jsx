@@ -1092,14 +1092,21 @@ export default function ChatWindow({
             accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif,.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
             onChange={onPickFiles}
           />
-          <button
-            type="button"
-            className="chat-tool-btn"
-            disabled={sending || attaching || !token || loadingHistory || quotaBlocked}
-            onClick={() => fileRef.current?.click()}
+          <span
+            className="chat-tool-btn-wrap"
+            title={attaching ? (copy.attachBusy || '正在上传文件') : undefined}
           >
-            {attaching ? '…' : (copy.attach || '上传')}
-          </button>
+            <button
+              type="button"
+              className="chat-tool-btn"
+              disabled={sending || attaching || !token || loadingHistory || quotaBlocked}
+              aria-busy={attaching}
+              aria-label={attaching ? (copy.attachBusy || '正在上传文件') : (copy.attach || '上传')}
+              onClick={() => fileRef.current?.click()}
+            >
+              {attaching ? '…' : (copy.attach || '上传')}
+            </button>
+          </span>
           <button
             type="button"
             className={`chat-tool-btn ${listening ? 'is-on' : ''}`}

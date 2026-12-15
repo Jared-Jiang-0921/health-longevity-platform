@@ -1034,6 +1034,15 @@
   align-items: end;
 }
 
+.chat-tool-btn-wrap {
+  display: inline-flex;
+  cursor: not-allowed;
+}
+
+.chat-tool-btn-wrap .chat-tool-btn:disabled {
+  pointer-events: none;
+}
+
 .chat-tool-btn {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
