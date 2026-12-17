@@ -12,7 +12,7 @@ import { MAGNESIUM_EVIDENCE_PATH } from '../../src/data/magnesiumEvidenceMeta.js
 import { PUBLIC_SUMMARY_UPDATED, pageIndexable } from '../../src/data/seo.js'
 import { getPageFaqs } from '../../src/data/publicSummary.js'
 import { toNewsSearchCard } from '../../src/lib/longevityNewsCard.js'
-import { NEWS_SOURCE_NOTE_UPDATED, NEWS_SOURCE_NOTES } from '../../src/data/newsSourceNotes.js'
+import { NEWS_SOURCE_NOTE_BATCH_UPDATED, NEWS_SOURCE_NOTE_UPDATED, NEWS_SOURCE_NOTES } from '../../src/data/newsSourceNotes.js'
 import {
   isPublicNewsCard,
   isSubstantiveNewsCard,
@@ -106,36 +106,51 @@ const sourcedIds = {
   'upload-cc56ccc8-a5cf-4f84-98d0-d82f75af2978': ['30221596', '10.1056/NEJMoa1800722', 'mei-tian-yi-pian-di-ji-liang-a-si-pi-lin-neng-yan-chang-jian-kang-shou-cc56ccc8'],
   'upload-03c3a6ac-bcaa-4fb9-9779-122e5f0e8ee0': ['25771249', '10.1016/S0140-6736(15)60461-5', 'yun-dong-yin-shi-he-ren-zhi-xun-lian-yi-qi-zuo-zhen-neng-rang-da-nao-la-03c3a6ac'],
 }
-expect(Object.keys(NEWS_SOURCE_NOTES).length === 5, 'only five title-only cards receive a sourced abstract')
-expect(Object.keys(sourcedIds).every((id) => NEWS_SOURCE_NOTES[id]?.contentUpdated === NEWS_SOURCE_NOTE_UPDATED), 'sourced notes use the day they were written')
-for (const [id, [pmid, doi, slug]] of Object.entries(sourcedIds)) {
-  expect(NEWS_LEGACY_SLUGS[id] === slug, `${id} keeps its pinyin slug`)
-  const card = toNewsSearchCard({
-    id,
-    title: '原标题',
-    summary: '来自公众号「长寿文献学习」',
-    external_url: 'https://mp.weixin.qq.com/s/example',
-    created_at: '2026-08-01',
-  })
-  const view = presentNewsArticle(card, 'zh')
-  expect(isSubstantiveNewsCard(view, 'zh'), `${id} abstract is substantive`)
-  expect(view.contentUpdated === NEWS_SOURCE_NOTE_UPDATED, `${id} content date is the note date`)
-  expect(view.summary.includes(`PMID ${pmid}`) && view.summary.includes(doi), `${id} names PMID and DOI`)
-  expect(!view.summary.includes('毫克') && !/\d+\s*mg/i.test(view.summary), `${id} does not copy a dose`)
-  const html = renderNewsArticleHtml(template, { lang: 'zh', card })
-  const body = html.slice(html.indexOf('<body'), html.indexOf('<script type="module"'))
-  expect(html.includes(`rel="canonical" href="https://www.healthlongevity.cn/longevity-news/${slug}"`), `${id} canonical is the pinyin slug`)
-  expect(!html.includes(`<link rel="alternate" hreflang="en" href="https://www.healthlongevity.cn/en/longevity-news/${slug}"`), `${id} does not gain an English alternate`)
-  expect(!html.includes('"author"') && !html.includes('reviewedBy'), `${id} invents no author or reviewer`)
-  expect(body.includes(`PMID ${pmid}`) && body.includes(`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`), `${id} shows the PubMed URL in HTML`)
-  expect(body.includes(`https://doi.org/${doi}`), `${id} shows the DOI URL in HTML`)
-  expect(body.includes('说明更新') && body.includes(NEWS_SOURCE_NOTE_UPDATED), `${id} shows the note date`)
-  expect(body.includes('https://mp.weixin.qq.com/s/example'), `${id} keeps the original source link`)
-  const oneXml = buildSitemapXml({ extra: newsSitemapEntries([card]) })
-  expect(oneXml.includes(`<loc>https://www.healthlongevity.cn/longevity-news/${slug}</loc>`), `${id} sitemap loc stays Chinese`)
-  expect(oneXml.includes(`<lastmod>${NEWS_SOURCE_NOTE_UPDATED}</lastmod>`), `${id} lastmod is the note date`)
-  expect(!oneXml.includes(`/longevity-news/${id}`) && !oneXml.includes(`/en/longevity-news/${slug}`), `${id} sitemap drops the upload id and the English loc`)
+const sourcedBatch = {
+  'upload-bea50b10-983d-4ef1-99d5-8d8ffaca0f54': ['42129562', '10.1038/s41586-026-10524-5', 'shui-mian-shi-chang-yu-quan-shen-qi-guan-shuai-lao-50-wan-ren-nature-ya-bea50b10', ['6.4', '7.8', '不是睡眠干预', '约 50 万人', '并不都是这 50 万']],
+  'upload-19bffd73-f52f-4ece-aeab-5a1a561a4b16': ['40634782', '10.1038/s41591-025-03798-1', 'ni-de-da-nao-ji-sui-le-nature-medicine-zhong-bang-yi-guan-xue-kan-chuan-19bffd73', ['44,498', '11 个器官', '真实年龄']],
+  'upload-a3d29a09-256e-4be2-a137-6a321acefa80': ['42156721', '10.1038/s41467-026-72861-3', 'si-mei-ge-lu-tai-zhen-de-neng-yan-huan-shuai-lao-ma-shou-ge-yao-wu-ji-r-a3d29a09', ['事后', 'HIV', '45', '39', '84']],
+  'upload-4ca3e953-fa5d-44da-9134-06efd6db6509': ['42620010', '10.64898/2026.07.27.26359055', 'er-jia-shuang-gua-yan-huan-shuai-lao-de-ying-he-zheng-ju-lai-le-2-nian-4ca3e953', ['预印本', '145', 'Fried', '没有差别']],
+  'upload-927ef5a8-28e1-4d2a-88bb-3d518cd0b1c3': ['42172592', '10.1093/gerona/glag133', 'yun-dong-shi-wei-yi-bei-rct-fan-fu-zheng-shi-de-jian-kang-shou-ming-gan-927ef5a8', ['4656', '15 篇', '不是寿命终点']],
 }
+expect(Object.keys(NEWS_SOURCE_NOTES).length === 10, 'ten title-only cards receive a sourced abstract')
+expect(Object.keys(sourcedIds).every((id) => NEWS_SOURCE_NOTES[id]?.contentUpdated === NEWS_SOURCE_NOTE_UPDATED), 'the first five notes keep the day they were written')
+expect(Object.keys(sourcedBatch).every((id) => NEWS_SOURCE_NOTES[id]?.contentUpdated === NEWS_SOURCE_NOTE_BATCH_UPDATED), 'the second batch uses its own note date')
+function checkSourced(entries, noteDate) {
+  for (const [id, [pmid, doi, slug, limits]] of Object.entries(entries)) {
+    expect(NEWS_LEGACY_SLUGS[id] === slug, `${id} keeps its pinyin slug`)
+    const card = toNewsSearchCard({
+      id,
+      title: '原标题',
+      summary: '来自公众号「长寿文献学习」',
+      external_url: 'https://mp.weixin.qq.com/s/example',
+      created_at: '2026-08-01',
+    })
+    const view = presentNewsArticle(card, 'zh')
+    expect(isSubstantiveNewsCard(view, 'zh'), `${id} abstract is substantive`)
+    expect(view.contentUpdated === noteDate, `${id} content date is the note date`)
+    expect(view.summary.includes(`PMID ${pmid}`) && view.summary.includes(doi), `${id} names PMID and DOI`)
+    expect(!view.summary.includes('毫克') && !/\d+\s*mg/i.test(view.summary), `${id} does not copy a dose`)
+    for (const phrase of limits || []) {
+      expect(view.summary.includes(phrase), `${id} keeps the limit “${phrase}”`)
+    }
+    const html = renderNewsArticleHtml(template, { lang: 'zh', card })
+    const body = html.slice(html.indexOf('<body'), html.indexOf('<script type="module"'))
+    expect(html.includes(`rel="canonical" href="https://www.healthlongevity.cn/longevity-news/${slug}"`), `${id} canonical is the pinyin slug`)
+    expect(!html.includes(`<link rel="alternate" hreflang="en" href="https://www.healthlongevity.cn/en/longevity-news/${slug}"`), `${id} does not gain an English alternate`)
+    expect(!html.includes('"author"') && !html.includes('reviewedBy'), `${id} invents no author or reviewer`)
+    expect(body.includes(`PMID ${pmid}`) && body.includes(`https://pubmed.ncbi.nlm.nih.gov/${pmid}/`), `${id} shows the PubMed URL in HTML`)
+    expect(body.includes(`https://doi.org/${doi}`), `${id} shows the DOI URL in HTML`)
+    expect(body.includes('说明更新') && body.includes(noteDate), `${id} shows the note date`)
+    expect(body.includes('https://mp.weixin.qq.com/s/example'), `${id} keeps the original source link`)
+    const oneXml = buildSitemapXml({ extra: newsSitemapEntries([card]) })
+    expect(oneXml.includes(`<loc>https://www.healthlongevity.cn/longevity-news/${slug}</loc>`), `${id} sitemap loc stays Chinese`)
+    expect(oneXml.includes(`<lastmod>${noteDate}</lastmod>`), `${id} lastmod is the note date`)
+    expect(!oneXml.includes(`/longevity-news/${id}`) && !oneXml.includes(`/en/longevity-news/${slug}`), `${id} sitemap drops the upload id and the English loc`)
+  }
+}
+checkSourced(sourcedIds, NEWS_SOURCE_NOTE_UPDATED)
+checkSourced(sourcedBatch, NEWS_SOURCE_NOTE_BATCH_UPDATED)
 const unmatched = toNewsSearchCard({
   id: 'upload-268df06e-0a8f-4576-ae3f-faeb04b74d44',
   title: '970人随访3年：甲基化时钟与身体功能出现同向变化',
