@@ -4,7 +4,7 @@ import { getModuleVisualAlt, getModuleVisualSourcesByPath } from '../data/visual
 import './ModulePageHero.css'
 
 /**
- * 模块内页顶部：与首页模块封面同一张图，轻模糊铺底，标题叠在上端。
+ * 模块内页顶部：与首页模块卡相同，照片在上，标题和说明在下。
  * @param {{ path: string, title: string, children?: import('react').ReactNode }} props
  */
 export default function ModulePageHero({ path, title, children }) {

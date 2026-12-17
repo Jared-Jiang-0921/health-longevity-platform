@@ -848,6 +848,14 @@ export default function ChatWindow({
     : (isProfessional && (usePubmed || useCochrane || useEuropePmc)
       ? (copy.thinkingPubmed || copy.thinking)
       : copy.thinking)
+  const uploadTurn = Boolean(sending && lastUser?.attachments?.length)
+  const showSteps = attaching || uploadTurn
+  const stepCurrent = attaching ? 0 : 1
+  const stepLabels = [
+    copy.stepUpload || '上传文件',
+    copy.stepRead || '识别内容',
+    copy.stepAnswer || '检索并回答',
+  ]
   const quotaBlocked = !quotaUnlimited && quotaRemaining === 0
   const canSend = !previewLocked && !sending && !attaching && !loadingHistory && Boolean(token)
     && (Boolean(input.trim()) || attachments.length > 0)
@@ -963,7 +971,7 @@ export default function ChatWindow({
           />
           )
         })}
-        {sending ? (
+        {sending && !showSteps ? (
           <p className="chat-typing">{typingText}</p>
         ) : null}
         <div ref={bottomRef} />
@@ -1034,24 +1042,6 @@ export default function ChatWindow({
           </label>
         </div>
         ) : null}
-        {attachments.length ? (
-          <ul className="chat-attach-list">
-            {attachments.map((a, i) => (
-              <li key={`${a.name}-${i}`} className="chat-attach-chip">
-                {a.preview ? <img src={a.preview} alt="" /> : null}
-                <span>{a.name}</span>
-                <button
-                  type="button"
-                  onClick={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
-                  disabled={sending || attaching}
-                  aria-label={copy.attachRemove || 'remove'}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
         <p className="chat-attach-hint" role="status">
           {listening ? (
             <>
@@ -1083,50 +1073,13 @@ export default function ChatWindow({
             </>
           )}
         </p>
-        <div className="chat-compose-row">
-          <input
-            ref={fileRef}
-            type="file"
-            hidden
-            multiple
-            accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif,.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
-            onChange={onPickFiles}
-          />
-          <span
-            className="chat-tool-btn-wrap"
-            title={attaching ? (copy.attachBusy || '正在上传文件') : undefined}
-          >
-            <button
-              type="button"
-              className="chat-tool-btn"
-              disabled={sending || attaching || !token || loadingHistory || quotaBlocked}
-              aria-busy={attaching}
-              aria-label={attaching ? (copy.attachBusy || '正在上传文件') : (copy.attach || '上传')}
-              onClick={() => fileRef.current?.click()}
-            >
-              {attaching ? '…' : (copy.attach || '上传')}
-            </button>
-          </span>
-          <button
-            type="button"
-            className={`chat-tool-btn ${listening ? 'is-on' : ''}`}
-            disabled={sending || attaching || transcribing || !token || loadingHistory || quotaBlocked}
-            onClick={toggleVoice}
-            title={copy.speechHint || copy.speechUnsupported || ''}
-            aria-label={copy.speechHint || copy.speech || 'voice'}
-          >
-            {transcribing
-              ? (copy.speechWorking || '…')
-              : listening
-                ? (copy.speechStop || '停止')
-                : (copy.speech || '语音')}
-          </button>
+        <div className="chat-ask-card">
           <textarea
             ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder={copy.placeholder}
-            rows={6}
+            rows={2}
             disabled={sending || (!token && !previewLocked) || loadingHistory || quotaBlocked}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
@@ -1135,16 +1088,94 @@ export default function ChatWindow({
               }
             }}
           />
-          {sending ? (
-            <button type="button" className="btn-stop" onClick={stopGeneration}>
-              {copy.stop || copy.sending}
+          {attaching || attachments.length ? (
+            <div className="chat-file-row">
+              <div className="chat-file-meta">
+                {attachments.length ? attachments.map((a, i) => (
+                  <span key={`${a.name}-${i}`} className="chat-file-name">
+                    {a.name}
+                    <button
+                      type="button"
+                      onClick={() => setAttachments((prev) => prev.filter((_, j) => j !== i))}
+                      disabled={sending || attaching}
+                      aria-label={copy.attachRemove || 'remove'}
+                    >
+                      ×
+                    </button>
+                  </span>
+                )) : (
+                  <span className="chat-file-name">{copy.attachBusy || '正在上传文件'}</span>
+                )}
+                {attaching ? (
+                  <span className="chat-file-status">{copy.attachBusy || '正在上传文件'}</span>
+                ) : null}
+              </div>
+              <div className="chat-file-track" aria-hidden="true">
+                <span className={attaching ? 'is-busy' : 'is-done'} />
+              </div>
+            </div>
+          ) : null}
+          <div className="chat-compose-row">
+            <input
+              ref={fileRef}
+              type="file"
+              hidden
+              multiple
+              accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif,.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
+              onChange={onPickFiles}
+            />
+            <span
+              className="chat-tool-btn-wrap"
+              title={attaching ? (copy.attachBusy || '正在上传文件') : undefined}
+            >
+              <button
+                type="button"
+                className="chat-tool-btn"
+                disabled={sending || attaching || !token || loadingHistory || quotaBlocked}
+                aria-busy={attaching}
+                aria-label={attaching ? (copy.attachBusy || '正在上传文件') : (copy.attach || '上传')}
+                onClick={() => fileRef.current?.click()}
+              >
+                {attaching ? '…' : (copy.attach || '上传')}
+              </button>
+            </span>
+            <button
+              type="button"
+              className={`chat-tool-btn ${listening ? 'is-on' : ''}`}
+              disabled={sending || attaching || transcribing || !token || loadingHistory || quotaBlocked}
+              onClick={toggleVoice}
+              title={copy.speechHint || copy.speechUnsupported || ''}
+              aria-label={copy.speechHint || copy.speech || 'voice'}
+            >
+              {transcribing
+                ? (copy.speechWorking || '…')
+                : listening
+                  ? (copy.speechStop || '停止')
+                  : (copy.speech || '语音')}
             </button>
-          ) : (
-            <button type="submit" className="btn-primary" disabled={!canSend}>
-              {copy.send}
-            </button>
-          )}
+            {sending ? (
+              <button type="button" className="btn-stop" onClick={stopGeneration}>
+                {copy.stop || copy.sending}
+              </button>
+            ) : (
+              <button type="submit" className="btn-primary" disabled={!canSend}>
+                {copy.send}
+              </button>
+            )}
+          </div>
         </div>
+        {showSteps ? (
+          <>
+            <ol className="chat-steps" aria-label={copy.thinkingUpload || copy.thinking || ''}>
+              {stepLabels.map((label, index) => (
+                <li key={label} className={index === stepCurrent ? 'is-current' : undefined}>{label}</li>
+              ))}
+            </ol>
+            <p className="chat-step-note">
+              {attaching ? (copy.attachBusy || '正在上传文件') : typingText}
+            </p>
+          </>
+        ) : null}
       </form>
     </div>
   )

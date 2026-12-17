@@ -37,10 +37,11 @@
 .home-hero-copy h1 {
   margin: 0 0 1.25rem;
   font-size: clamp(1.875rem, 4.2vw, 2.875rem);
+  font-family: var(--font-serif);
   font-weight: 700;
   line-height: 1.22;
-  letter-spacing: -0.02em;
-  color: var(--clinical-text, #0f172a);
+  letter-spacing: 0.01em;
+  color: var(--color-primary);
 }
 
 .home-hero-sub {
@@ -328,7 +329,7 @@
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, var(--clinical-primary, #2563eb), var(--clinical-accent, #14b8a6));
+  background: var(--color-brass, #a6844a);
   opacity: 0.85;
 }
 
@@ -722,6 +723,12 @@
 
 .home-steps-cta {
   display: inline-flex;
+}
+
+.home-section-title,
+.home-section-header h2 {
+  font-family: var(--font-serif);
+  color: var(--color-primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,59 +1,57 @@
 /**
- * Longevity Atlas — 全站 Design Tokens（临床浅色风）
- * 主色冷蓝 #2563EB · 点缀青绿 #14B8A6 · 白底可读
+ * Longevity Atlas — 全站 Design Tokens
+ * 暖纸色底 · 深绿主色，咨询页与各模块页共用
  */
 :root {
   /* —— 品牌色 —— */
-  --brand-blue: #2563eb;
-  --brand-blue-dark: #1d4ed8;
-  --brand-teal: #14b8a6;
-  --brand-teal-dark: #0d9488;
-  --brand-green: #22c55e;
-  --brand-green-dark: #16a34a;
+  --brand-blue: #1e3a2f;
+  --brand-blue-dark: #152920;
+  --brand-teal: #a6844a;
+  --brand-teal-dark: #8c6d38;
+  --brand-green: #1f4d3a;
+  --brand-green-dark: #16382a;
 
   --gradient-brand: linear-gradient(
     90deg,
-    var(--brand-blue) 0%,
-    var(--brand-teal) 52%,
-    var(--brand-green) 100%
+    #1f4d3a 0%,
+    #3d6b56 100%
   );
   --gradient-brand-vertical: linear-gradient(
     165deg,
-    var(--brand-blue) 0%,
-    var(--brand-teal) 45%,
-    var(--brand-green) 100%
+    #1f4d3a 0%,
+    #3d6b56 100%
   );
   --gradient-brand-soft: linear-gradient(
     135deg,
-    rgba(37, 99, 235, 0.06) 0%,
-    rgba(20, 184, 166, 0.05) 48%,
-    rgba(34, 197, 94, 0.04) 100%
+    rgba(31, 77, 58, 0.07) 0%,
+    rgba(246, 243, 236, 0.4) 100%
   );
 
   /* —— 背景与表面 —— */
-  --color-bg: #f7f9fc;
-  --color-bg-elevated: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-hover: #f1f5f9;
-  --color-surface-glass: rgba(255, 255, 255, 0.92);
-  --color-border: #e2e8f0;
-  --color-border-subtle: #e2e8f0;
-  --color-border-focus: rgba(37, 99, 235, 0.45);
+  --color-bg: #f3eee4;
+  --color-bg-elevated: #fbf8f2;
+  --color-surface: #fbf8f2;
+  --color-surface-hover: #efe8db;
+  --color-surface-glass: rgba(251, 248, 242, 0.94);
+  --color-border: #e3d8c8;
+  --color-border-subtle: #eadfcf;
+  --color-border-focus: rgba(30, 58, 47, 0.45);
+  --color-brass: #a6844a;
 
   /* —— 文字 —— */
-  --color-text: #0f172a;
-  --color-text-muted: #64748b;
-  --color-text-secondary: #475569;
-  --color-text-faint: #94a3b8;
+  --color-text: #243028;
+  --color-text-muted: #6f675c;
+  --color-text-secondary: #3d4a42;
+  --color-text-faint: #a3988c;
   --color-text-inverse: #ffffff;
 
   /* —— 交互 —— */
   --color-primary: var(--brand-blue);
   --color-primary-hover: var(--brand-blue-dark);
-  --color-primary-muted: rgba(37, 99, 235, 0.08);
-  --color-accent: var(--brand-teal);
-  --color-accent-hover: var(--brand-teal-dark);
-  --color-accent-muted: rgba(20, 184, 166, 0.1);
+  --color-primary-muted: rgba(31, 77, 58, 0.1);
+  --color-accent: var(--color-brass);
+  --color-accent-hover: #8c6d38;
+  --color-accent-muted: rgba(166, 132, 74, 0.14);
   --color-link: var(--brand-blue);
   --color-link-hover: var(--brand-blue-dark);
 
@@ -65,23 +63,24 @@
   --color-danger: #dc2626;
   --color-danger-muted: rgba(220, 38, 38, 0.08);
   --color-info: var(--brand-blue);
-  --color-info-muted: rgba(37, 99, 235, 0.08);
+  --color-info-muted: rgba(31, 77, 58, 0.08);
 
   /* —— 会员角标 —— */
-  --membership-standard-border: rgba(37, 99, 235, 0.35);
-  --membership-standard-text: #1d4ed8;
-  --membership-standard-bg: rgba(37, 99, 235, 0.08);
+  --membership-standard-border: rgba(31, 77, 58, 0.35);
+  --membership-standard-text: #1f4d3a;
+  --membership-standard-bg: rgba(31, 77, 58, 0.08);
   --membership-premium-border: rgba(245, 158, 11, 0.45);
   --membership-premium-text: #b45309;
   --membership-premium-bg: rgba(245, 158, 11, 0.1);
 
   /* —— 氛围（浅底微光，内页少用） —— */
-  --glow-blue: rgba(37, 99, 235, 0.08);
-  --glow-teal: rgba(20, 184, 166, 0.06);
-  --glow-green: rgba(34, 197, 94, 0.05);
+  --glow-blue: rgba(31, 77, 58, 0.08);
+  --glow-teal: rgba(61, 107, 86, 0.06);
+  --glow-green: rgba(31, 77, 58, 0.05);
 
   /* —— 字体 —— */
   --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", "STSong", "PMingLiU", serif;
   --font-size-xs: 0.8125rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
@@ -121,7 +120,7 @@
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08);
-  --shadow-brand: 0 2px 12px rgba(37, 99, 235, 0.22);
+  --shadow-brand: 0 2px 12px rgba(31, 77, 58, 0.18);
   --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
   --shadow-card-hover: 0 4px 16px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.05);
 

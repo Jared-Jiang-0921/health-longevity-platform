@@ -130,6 +130,9 @@ const COPY = {
     filePrefix: '健康咨询',
     attach: '上传',
     attachBusy: '正在上传文件',
+    stepUpload: '上传文件',
+    stepRead: '识别内容',
+    stepAnswer: '检索并回答',
     attachHintShort: '可上传或粘贴图片和文件，可粘贴最多 5 个公开链接，可点「语音」说话。',
     attachHintMore: '详细限制',
     attachHintHide: '收起',
@@ -289,6 +292,9 @@ const COPY = {
     filePrefix: 'health-consult',
     attach: 'Attach',
     attachBusy: 'Uploading the file',
+    stepUpload: 'Upload the file',
+    stepRead: 'Read the content',
+    stepAnswer: 'Search and answer',
     attachHintShort: 'Upload or paste images and files, paste up to 5 public links, or tap Voice.',
     attachHintMore: 'Limits',
     attachHintHide: 'Hide',
@@ -551,6 +557,10 @@ export default function Consult() {
       docFooter: t.docFooter,
       filePrefix: t.filePrefix,
       attach: t.attach,
+      attachBusy: t.attachBusy,
+      stepUpload: t.stepUpload,
+      stepRead: t.stepRead,
+      stepAnswer: t.stepAnswer,
       attachHintShort: t.attachHintShort,
       attachHintMore: t.attachHintMore,
       attachHintHide: t.attachHintHide,
@@ -716,24 +726,26 @@ export default function Consult() {
         </aside>
         <div className={`consult-layout ${entry === 'tcm' ? 'consult-layout--single' : ''}`}>
           {entry === 'tcm' ? null : (
-            <div className="consult-mode-switch" role="group" aria-label={t.modeLabel}>
-              <button
-                type="button"
-                className={entry === 'general' ? 'is-active' : ''}
-                aria-pressed={entry === 'general'}
-                onClick={() => setEntry('general')}
-              >
-                {t.general}
-              </button>
-              <button
-                type="button"
-                className={entry === 'professional' ? 'is-active' : ''}
-                aria-pressed={entry === 'professional'}
-                onClick={() => setEntry('professional')}
-              >
-                <span>{t.professional}</span>
-                <small>{getMembershipLevelLabel('premium', lang)}</small>
-              </button>
+            <div className="consult-mode-row">
+              <div className="consult-mode-switch" role="group" aria-label={t.modeLabel}>
+                <button
+                  type="button"
+                  className={entry === 'general' ? 'is-active' : ''}
+                  aria-pressed={entry === 'general'}
+                  onClick={() => setEntry('general')}
+                >
+                  {t.general}
+                </button>
+                <button
+                  type="button"
+                  className={entry === 'professional' ? 'is-active' : ''}
+                  aria-pressed={entry === 'professional'}
+                  onClick={() => setEntry('professional')}
+                >
+                  {t.professional}
+                </button>
+              </div>
+              <span className="consult-mode-lock">{getMembershipLevelLabel('premium', lang)}</span>
             </div>
           )}
           <p className="consult-mode-hint">{guestHint}</p>
@@ -768,24 +780,28 @@ export default function Consult() {
 
       <div className={`consult-layout ${entry === 'tcm' ? 'consult-layout--single' : ''}`}>
         {entry === 'tcm' ? null : (
-          <div className="consult-mode-switch" role="group" aria-label={t.modeLabel}>
-            <button
-              type="button"
-              className={entry === 'general' ? 'is-active' : ''}
-              aria-pressed={entry === 'general'}
-              onClick={() => setEntry('general')}
-            >
-              {t.general}
-            </button>
-            <button
-              type="button"
-              className={entry === 'professional' ? 'is-active' : ''}
-              aria-pressed={entry === 'professional'}
-              onClick={() => setEntry('professional')}
-            >
-              <span>{t.professional}</span>
-              {!professionalAllowed ? <small>{getMembershipLevelLabel('premium', lang)}</small> : null}
-            </button>
+          <div className="consult-mode-row">
+            <div className="consult-mode-switch" role="group" aria-label={t.modeLabel}>
+              <button
+                type="button"
+                className={entry === 'general' ? 'is-active' : ''}
+                aria-pressed={entry === 'general'}
+                onClick={() => setEntry('general')}
+              >
+                {t.general}
+              </button>
+              <button
+                type="button"
+                className={entry === 'professional' ? 'is-active' : ''}
+                aria-pressed={entry === 'professional'}
+                onClick={() => setEntry('professional')}
+              >
+                {t.professional}
+              </button>
+            </div>
+            {!professionalAllowed ? (
+              <span className="consult-mode-lock">{getMembershipLevelLabel('premium', lang)}</span>
+            ) : null}
           </div>
         )}
         <p className="consult-mode-hint">

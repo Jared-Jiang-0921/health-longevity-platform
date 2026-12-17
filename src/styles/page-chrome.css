@@ -78,7 +78,8 @@
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-tight);
   line-height: var(--line-height-tight);
-  color: var(--color-text);
+  color: var(--color-primary);
+  font-family: var(--font-serif);
 }
 
 .page-lead,

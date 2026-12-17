@@ -3,7 +3,7 @@
  * - 本地 PNG：public/images/visual/
  * - 可选 Image2 CDN：设置 VITE_IMAGE2_BASE_URL 后按 image2Key 拉取
  *
- * 规范：16:9 模块封面 · 白蓝医疗风 · 无真人/医院照片
+ * 规范：16:9 模块封面 · 与栏目相关的照片 · 画面中不出现可读文字、商标或医院场景
  */
 
 const IMAGE2_BASE = (import.meta.env.VITE_IMAGE2_BASE_URL || '').replace(/\/$/, '')
@@ -44,11 +44,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-ai-longevity-coach',
     aspectRatio: '16/9',
     alt: {
-      zh: '一尊淡蓝色的人体玻璃像，表示数字健康孪生',
-      en: 'A pale blue glass figure standing in for a digital health twin',
+      zh: '两位成人在家里的桌边交谈，桌上放着一本合上的空白笔记',
+      en: 'Two adults talking at a home table, with a closed blank notebook between them',
     },
     prompt:
-      'Quiet still life, one frosted pale-blue glass human figure on a white background, no text, no charts, no interface',
+      'Documentary photo, two adults talking at a bright home table, one closed blank notebook, no text, no screens',
   },
   'health-skills': {
     moduleId: 'health-skills',
@@ -56,11 +56,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-health-skills',
     aspectRatio: '16/9',
     alt: {
-      zh: '一本空白笔记和几颗相连的玻璃珠',
-      en: 'A blank notebook and a few linked glass beads',
+      zh: '一位老人在林荫道上缓步行走',
+      en: 'An older adult walking at an easy pace on a tree-lined path',
     },
     prompt:
-      'Quiet still life, an open blank notebook and pale-blue glass beads linked by a thin line, no text, no diagram labels',
+      'Documentary photo, an older adult walking on a tree-lined morning path, no text, no logos',
   },
   'products-evidence': {
     moduleId: 'products',
@@ -68,11 +68,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-products-evidence',
     aspectRatio: '16/9',
     alt: {
-      zh: '三只装有淡蓝液体的玻璃瓶和一本合上的笔记',
-      en: 'Three glass flasks of pale blue liquid and a closed notebook',
+      zh: '三只没有标签的玻璃瓶、一本合上的笔记和一片绿叶',
+      en: 'Three unlabeled glass bottles, a closed notebook, and a green leaf',
     },
     prompt:
-      'Quiet laboratory still life, three glass flasks of pale blue liquid and a closed blank notebook, no people, no screens, no text',
+      'Still-life photo, three unlabeled amber bottles, a closed blank notebook, and a leaf, no text, no logos',
   },
   'tcm-prevention': {
     moduleId: 'tcm-prevention',
@@ -80,11 +80,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-tcm-prevention',
     aspectRatio: '16/9',
     alt: {
-      zh: '一杯青瓷茶、一片竹叶和一碟药材',
-      en: 'A celadon cup of tea, a bamboo leaf, and a dish of herbs',
+      zh: '窗边木桌上的青瓷茶杯、一束干草药和一片竹叶',
+      en: 'A celadon teacup, a bundle of dried herbs, and a bamboo leaf on a wooden table by a window',
     },
     prompt:
-      'Quiet still life, a plain celadon teacup, one bamboo leaf, and a small dish of dried herbs, no writing, no seals',
+      'Still-life photo, celadon teacup, dried herbs, and a bamboo leaf by a lattice window, no text, no seals',
   },
   'longevity-news': {
     moduleId: 'longevity-news',
@@ -92,11 +92,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-longevity-news',
     aspectRatio: '16/9',
     alt: {
-      zh: '一本空白期刊和一枚简单的分子模型',
-      en: 'A blank journal and a simple molecular model',
+      zh: '一位老人坐在窗边，手里拿着一本合上的空白笔记',
+      en: 'An older adult by a window, holding a closed blank journal',
     },
     prompt:
-      'Quiet still life, a closed blank journal and a small blue molecular model, no masthead, no article text',
+      'Documentary photo, an older adult by a bright window holding a closed blank journal, no readable text',
   },
   'translation-opportunities': {
     moduleId: 'translation-opportunities',
@@ -104,11 +104,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-translation-opportunities',
     aspectRatio: '16/9',
     alt: {
-      zh: '三张空白卡片和一支铅笔，表示栏目仍是计划',
-      en: 'Three blank cards and a pencil, for columns that are still a plan',
+      zh: '阳光下的会议桌，上面是三本合上的空白笔记和一支铅笔',
+      en: 'A sunlit meeting table with three closed blank notebooks and a pencil',
     },
     prompt:
-      'Quiet still life, three blank white cards and one blue pencil, no writing, no people, no screens',
+      'Photo of a quiet meeting table, three closed blank notebooks and one pencil, no writing, no people, no screens',
   },
 }
 
