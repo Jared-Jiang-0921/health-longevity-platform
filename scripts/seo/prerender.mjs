@@ -37,6 +37,7 @@ import { SEO_LANGS, SEO_PAGES, SITE_ORIGIN, absoluteUrl } from '../../src/data/s
 import { extractLongevityKeywords, toNewsSearchCard } from '../../src/lib/longevityNewsCard.js'
 import { langSpec, renderHeadSnippet, resolveSeo } from '../../src/lib/seoDocument.js'
 import { buildLlmsTxt, buildNewsAtom, buildSitemapXml } from '../../src/lib/seoPublicFiles.js'
+import { collectPublicImageVersions, rewritePublicImageUrls } from '../lib/publicImageVersions.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '../..')
@@ -608,7 +609,12 @@ export function renderRouteHtml(template, { lang, pathname, newsCards = [] }) {
   })
 }
 
+function stampImageUrls(html) {
+  return rewritePublicImageUrls(html, globalThis.__PUBLIC_IMAGE_VERSIONS__ || {})
+}
+
 async function main() {
+  globalThis.__PUBLIC_IMAGE_VERSIONS__ = collectPublicImageVersions(path.join(rootDir, 'public/images'))
   const template = await fs.readFile(path.join(distDir, 'index.html'), 'utf8')
   const newsCards = await loadLongevityNewsCards()
   const apiCards = newsCards.filter((card) => String(card.id || '').startsWith('upload-')).length
@@ -623,7 +629,7 @@ async function main() {
       })
       const dest = distFileFor(spec.id, page.path)
       await fs.mkdir(path.dirname(dest), { recursive: true })
-      await fs.writeFile(dest, html, 'utf8')
+      await fs.writeFile(dest, stampImageUrls(html), 'utf8')
       count += 1
     }
   }
@@ -633,7 +639,7 @@ async function main() {
       if (!html) continue
       const dest = distFileFor(lang, newsArticleRouterPath(newsPublicId(card.id)))
       await fs.mkdir(path.dirname(dest), { recursive: true })
-      await fs.writeFile(dest, html, 'utf8')
+      await fs.writeFile(dest, stampImageUrls(html), 'utf8')
       count += 1
     }
   }
@@ -643,7 +649,7 @@ async function main() {
       ? path.join(distDir, spec.prefix.replace(/^\//, ''), 'spa-shell.html')
       : path.join(distDir, 'spa-shell.html')
     await fs.mkdir(path.dirname(shellPath), { recursive: true })
-    await fs.writeFile(shellPath, shell, 'utf8')
+    await fs.writeFile(shellPath, stampImageUrls(shell), 'utf8')
   }
   await fs.writeFile(path.join(distDir, 'sitemap.xml'), buildSitemapXml({
     extra: newsSitemapEntries(newsCards),

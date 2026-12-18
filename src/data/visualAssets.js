@@ -6,7 +6,9 @@
  * 规范：16:9 模块封面 · 与栏目相关的照片 · 画面中不出现可读文字、商标或医院场景
  */
 
-const IMAGE2_BASE = (import.meta.env.VITE_IMAGE2_BASE_URL || '').replace(/\/$/, '')
+import { versionPublicImage } from '../lib/publicImageUrl.js'
+
+const IMAGE2_BASE = (import.meta.env?.VITE_IMAGE2_BASE_URL || '').replace(/\/$/, '')
 
 /** @typedef {{ localPath: string, image2Key?: string, aspectRatio?: string, alt: Record<string,string>, prompt: string }} VisualAsset */
 
@@ -131,7 +133,7 @@ export function resolveVisualUrl(asset) {
   if (IMAGE2_BASE && asset.image2Key) {
     return `${IMAGE2_BASE}/${asset.image2Key}`
   }
-  return asset.localPath
+  return versionPublicImage(asset.localPath)
 }
 
 /**
@@ -146,8 +148,8 @@ export function resolveVisualSources(asset) {
     const url = `${IMAGE2_BASE}/${asset.image2Key}`
     return { fallback: url, webp: null, isCdn: true }
   }
-  const fallback = asset.localPath
-  const webp = fallback.replace(/\.png$/i, '.webp')
+  const fallback = versionPublicImage(asset.localPath)
+  const webp = versionPublicImage(asset.localPath.replace(/\.png$/i, '.webp'))
   return { fallback, webp, isCdn: false }
 }
 

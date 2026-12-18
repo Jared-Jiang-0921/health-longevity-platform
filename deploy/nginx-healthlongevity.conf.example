@@ -64,12 +64,23 @@ server {
         internal;
         charset utf-8;
         default_type text/html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
-    # 首页短缓存。location 里写了 add_header 之后，server 级安全头不会继承，所以这里重复。
+    # HTML 每次向源站校验，不按 max-age 直接用旧页面。
+    # no-cache, must-revalidate：浏览器可以留存副本，但下次访问必须带上 ETag / Last-Modified。
+    # 静态文件的 ETag 由 Nginx 默认生成。文件内容一换就是 200，没换则 304。
+    # location 里写了 add_header 之后，server 级安全头不会继承，所以这里重复。
+    # /assets/ 仍是带内容哈希的一年强缓存。/images/ 仍是 7 天。
+    # 同名替换图片后，页面里的 ?v= 会变，不靠缩短图片缓存。
+    # 线上 ECS 要改正在 listen 443 的站点文件里对应的 location，只改本示例不会生效。
     location = / {
         try_files /index.html =404;
-        add_header Cache-Control "public, max-age=600" always;
+        add_header Cache-Control "no-cache, must-revalidate" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -78,7 +89,7 @@ server {
 
     location = /index.html {
         try_files /index.html =404;
-        add_header Cache-Control "public, max-age=600" always;
+        add_header Cache-Control "no-cache, must-revalidate" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -87,7 +98,7 @@ server {
 
     location = /en {
         try_files /en/index.html =404;
-        add_header Cache-Control "public, max-age=600" always;
+        add_header Cache-Control "no-cache, must-revalidate" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -96,7 +107,17 @@ server {
 
     location = /en/index.html {
         try_files /en/index.html =404;
-        add_header Cache-Control "public, max-age=600" always;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
+    }
+
+    # 英文首页的规范地址是 /en/。没有这条精确匹配时，它会落到下面的 location /。
+    location = /en/ {
+        try_files /en/index.html =404;
+        add_header Cache-Control "no-cache, must-revalidate" always;
         add_header X-Content-Type-Options nosniff always;
         add_header Referrer-Policy strict-origin-when-cross-origin always;
         add_header X-Frame-Options SAMEORIGIN always;
@@ -110,7 +131,11 @@ server {
     location ~* \.html$ {
         charset utf-8;
         default_type text/html;
-        add_header Cache-Control "no-store, no-cache, must-revalidate, max-age=0" always;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ^~ /assets/ {
@@ -239,48 +264,102 @@ server {
     }
 
     # 动态或登录后路径才回退到 noindex 的前端壳，不回退到首页。
-    # 已有预渲染文件时 try_files 会先用文件。名单与 src/lib/sitePaths.js 一致。
+    # 已有预渲染文件时 try_files 会先用文件，并带上下面的 HTML 校验头。
+    # 没有文件时内部跳到 spa-shell，仍是 noindex 和 no-store。
+    # 名单与 src/lib/sitePaths.js 一致。
     # 未知资讯 id 不在这里，没有文件就 404。/products/… 没有预渲染文件时也不是首页。
     location ~ ^/en/(account|payment|favorites|health-skills|health-questionnaire|forgot-password|reset-password|ops|org|tax)(/.*)?$ {
         try_files $uri $uri/index.html /en/spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/(account|payment|favorites|health-skills|health-questionnaire|forgot-password|reset-password|ops|org|tax)(/.*)?$ {
         try_files $uri $uri/index.html /spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     # /products/evidence/nmn、/products/evidence/omega-3、/products/evidence/vitamin-d（及对应 /en/ 路径）
     # 若已预渲染为 $uri/index.html，下面的 try_files 会先给出该文件，
     # 响应不经过 spa-shell，因此不带 X-Robots-Tag noindex，也不带 Cache-Control no-store。
-    # 这与其它公开预渲染文章一样：location 本身不另加缓存头。
+    # 预渲染页在本 location 里使用 no-cache, must-revalidate，每次校验 ETag / Last-Modified。
     # 线上 443 若把 /products/ 无条件指到 spa-shell.html、没有先查 $uri/index.html，
     # 才需要在机器上为这些精确路径加例外。本仓库不改正在监听的配置。
     location ~ ^/en/products/.+ {
         try_files $uri $uri/index.html /en/spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/products/.+ {
         try_files $uri $uri/index.html /spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/en/solutions/(risk|aging)(/.*)?$ {
         try_files $uri $uri/index.html /en/spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/solutions/(risk|aging)(/.*)?$ {
         try_files $uri $uri/index.html /spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/en/tcm-prevention/constitution(/.*)?$ {
         try_files $uri $uri/index.html /en/spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     location ~ ^/tcm-prevention/constitution(/.*)?$ {
         try_files $uri $uri/index.html /spa-shell.html;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
+    # 浏览器里的 OCR 模型，不是 HTML。
+    location ^~ /ocr/ {
+        try_files $uri =404;
+    }
+
+    # 其余预渲染页（/consult、/about、/longevity-news/…、/en/…）在这里按文件给出。
+    # try_files 命中文件时不再重新选择 location，所以校验头必须写在这里。
     location / {
         try_files $uri $uri/index.html =404;
+        add_header Cache-Control "no-cache, must-revalidate" always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Permissions-Policy "geolocation=(), microphone=(self), camera=()" always;
     }
 
     # consult-mcp：Grok 连接器。^~ 避免被上面的正则抢走。

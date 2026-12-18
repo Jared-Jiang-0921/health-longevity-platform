@@ -11,6 +11,7 @@ import {
   findSeoPage,
   pageIndexable,
 } from '../data/seo.js'
+import { versionPublicImage } from './publicImageUrl.js'
 
 function escapeHtml(value) {
   return String(value || '')
@@ -64,7 +65,7 @@ export function buildJsonLd({ lang, pathname, title, description, canonical }) {
     legalName: SITE_LEGAL.legalEntityName,
     description: brand.description,
     url: `${SITE_ORIGIN}/`,
-    logo: DEFAULT_OG_IMAGE,
+    logo: versionPublicImage(DEFAULT_OG_IMAGE),
     email: SITE_LEGAL.contactEmail,
   }
   const webPage = {
@@ -131,6 +132,7 @@ export function renderHeadSnippet({ lang, pathname, seo, jsonLd, alternates }) {
 }
 
 function renderHeadFromParts({ spec, seo, jsonLd, alternates }) {
+  const ogImage = versionPublicImage(DEFAULT_OG_IMAGE)
   const lines = [
     `<title>${escapeHtml(seo.title)}</title>`,
     `<meta name="description" content="${escapeHtml(seo.description)}" />`,
@@ -152,7 +154,7 @@ function renderHeadFromParts({ spec, seo, jsonLd, alternates }) {
     ...(seo.canonical
       ? [`<meta property="og:url" content="${escapeHtml(seo.canonical)}" />`]
       : []),
-    `<meta property="og:image" content="${escapeHtml(DEFAULT_OG_IMAGE)}" />`,
+    `<meta property="og:image" content="${escapeHtml(ogImage)}" />`,
     `<meta property="og:locale" content="${spec.ogLocale}" />`,
     ...SEO_LANGS.filter((item) => item.id !== spec.id).map(
       (item) => `<meta property="og:locale:alternate" content="${item.ogLocale}" />`,
@@ -160,7 +162,7 @@ function renderHeadFromParts({ spec, seo, jsonLd, alternates }) {
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(seo.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(seo.description)}" />`,
-    `<meta name="twitter:image" content="${escapeHtml(DEFAULT_OG_IMAGE)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`,
     `<link rel="alternate" type="text/plain" href="${escapeHtml(`${SITE_ORIGIN}/llms.txt`)}" title="llms.txt" />`,
     ...(jsonLd
       ? [`<script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>`]
@@ -224,12 +226,13 @@ export function applySeoToDocument({ lang, pathname, seo, jsonLd, alternates, re
   appendMeta('og:title', 'og:title', resolved.title, 'property')
   appendMeta('og:description', 'og:description', resolved.description, 'property')
   appendMeta('og:url', 'og:url', resolved.canonical, 'property')
-  appendMeta('og:image', 'og:image', DEFAULT_OG_IMAGE, 'property')
+  const ogImage = versionPublicImage(DEFAULT_OG_IMAGE)
+  appendMeta('og:image', 'og:image', ogImage, 'property')
   appendMeta('og:locale', 'og:locale', spec.ogLocale, 'property')
   appendMeta('twitter:card', 'twitter:card', 'summary_large_image')
   appendMeta('twitter:title', 'twitter:title', resolved.title)
   appendMeta('twitter:description', 'twitter:description', resolved.description)
-  appendMeta('twitter:image', 'twitter:image', DEFAULT_OG_IMAGE)
+  appendMeta('twitter:image', 'twitter:image', ogImage)
   appendLink('alternate', `${SITE_ORIGIN}/llms.txt`, { type: 'text/plain', title: 'llms.txt' })
 
   if (resolvedJson) {
