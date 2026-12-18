@@ -1,24 +1,25 @@
 import { useScrollParallax } from '../hooks/useScrollParallax'
+import { versionPublicImage } from '../lib/publicImageUrl'
 import './HomeAtmosphere.css'
 
 const LAYERS = [
   {
     id: 'dna',
-    src: '/images/atmosphere/dna-helix.svg',
+    src: versionPublicImage('/images/atmosphere/dna-helix.svg'),
     className: 'home-atmo home-atmo--dna',
     rate: 0.035,
     floatClass: 'home-atmo-float--slow',
   },
   {
     id: 'cells',
-    src: '/images/atmosphere/cell-network.svg',
+    src: versionPublicImage('/images/atmosphere/cell-network.svg'),
     className: 'home-atmo home-atmo--cells',
     rate: 0.045,
     floatClass: 'home-atmo-float--medium',
   },
   {
     id: 'neurons',
-    src: '/images/atmosphere/neuron-network.svg',
+    src: versionPublicImage('/images/atmosphere/neuron-network.svg'),
     className: 'home-atmo home-atmo--neurons',
     rate: 0.04,
     floatClass: 'home-atmo-float--fast',

@@ -4,11 +4,12 @@ import { useLocale } from '../context/LocaleContext'
 import { canAccess } from '../data/membership'
 import { SITE_LEGAL } from '../data/siteLegal'
 import { pathWithLocale } from '../lib/localePath'
+import { versionPublicImage } from '../lib/publicImageUrl'
 import CookieConsentBanner from './CookieConsentBanner'
 import SeoHead from './SeoHead'
 import './Layout.css'
 
-const LOGO_SRC = '/images/logo-longevity-atlas.png'
+const LOGO_SRC = versionPublicImage('/images/logo-longevity-atlas.png')
 
 /** 顶栏主菜单：首页 + 六大模块（C 端） */
 const primaryNavItems = [

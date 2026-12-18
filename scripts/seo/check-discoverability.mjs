@@ -389,6 +389,11 @@ for (const rule of vercel.rewrites) {
   try { pathToRegexp(rule.source) } catch { compiled = false }
   expect(compiled, `vercel source compiles: ${rule.source}`)
 }
+for (const rule of vercel.headers || []) {
+  let compiled = true
+  try { pathToRegexp(rule.source) } catch { compiled = false }
+  expect(compiled, `vercel header source compiles: ${rule.source}`)
+}
 expect(vercel.redirects.every((rule) => rule.statusCode === 301), 'canonical redirects are 301')
 expect(vercel.redirects.some((rule) => rule.has?.[0]?.value === 'healthlongevityplatform.vercel.app'), 'vercel.app host redirects to the canonical site')
 expect(vercel.redirects.some((rule) => rule.source === '/ar'), 'arabic root redirects')
@@ -448,7 +453,19 @@ expect(nginx.includes('try_files $uri $uri/index.html /en/spa-shell.html'), 'ngi
 expect(nginx.includes('location ~ ^/products/.+'), 'nginx example still names product item paths')
 expect(nginx.includes('/products/evidence/nmn'), 'nginx example notes the allowlisted evidence file')
 expect(nginx.includes('不带 X-Robots-Tag noindex'), 'nginx example says the evidence file is not the noindex shell')
-expect(nginx.includes('public, max-age=600'), 'nginx example gives the homepage a short public cache')
+expect(nginx.includes('Cache-Control "no-cache, must-revalidate"'), 'nginx example revalidates HTML on each visit')
+expect(!nginx.includes('max-age=600"'), 'nginx example does not cache HTML for 10 minutes')
+expect(nginx.includes('public, max-age=31536000, immutable'), 'nginx example keeps hashed assets immutable')
+expect(nginx.includes('location ^~ /images/'), 'nginx example still serves /images/ as files')
+expect(nginx.includes('public, max-age=604800'), 'nginx example keeps the week-long image cache')
+expect(nginx.includes('location = /en/'), 'nginx example matches the canonical English home')
+const headerJson = JSON.stringify(vercel.headers)
+expect(headerJson.includes('no-cache, must-revalidate'), 'vercel revalidates HTML')
+expect(!headerJson.includes('max-age=600"'), 'vercel does not cache HTML for 10 minutes')
+expect(headerJson.includes('public, max-age=31536000, immutable'), 'vercel keeps hashed assets immutable')
+expect(netlify.includes('Cache-Control = "no-cache, must-revalidate"'), 'netlify revalidates HTML')
+expect(!netlify.includes('max-age=600"'), 'netlify does not cache HTML for 10 minutes')
+expect(netlify.includes('public, max-age=31536000, immutable'), 'netlify keeps hashed assets immutable')
 for (const [iconPath, mime] of [
   ['/favicon.ico', 'image/x-icon'],
   ['/favicon.png', 'image/png'],

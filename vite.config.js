@@ -1,9 +1,10 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { seoDevPlugin, seoPreviewPlugin } from './scripts/seo/dev-server.mjs'
+import { publicImageVersionPlugin } from './scripts/seo/public-image-version-plugin.mjs'
 
 export default defineConfig({
-  plugins: [react(), seoDevPlugin(), seoPreviewPlugin()],
+  plugins: [react(), publicImageVersionPlugin(), seoDevPlugin(), seoPreviewPlugin()],
   build: {
     rollupOptions: {
       output: {
