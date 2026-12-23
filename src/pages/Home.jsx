@@ -14,8 +14,7 @@ import {
 import {
   getModuleVisualSourcesByPath,
   getModuleVisualAlt,
-  getVisualAssetSources,
-  getVisualAlt,
+  getModuleVisualSources,
 } from '../data/visualAssets'
 import IngredientEvidenceLinks from '../components/IngredientEvidenceLinks'
 import ModuleAccessHint from '../components/ModuleAccessHint'
@@ -66,16 +65,29 @@ export default function Home() {
             ) : null}
           </div>
           <figure className="home-hero-visual">
-            <VisualImage
-              sources={getVisualAssetSources('heroCockpit')}
-              alt={getVisualAlt('heroCockpit', lang)}
-              width={1200}
-              height={900}
-              loading="eager"
-              decoding="async"
-              fetchPriority="high"
-              className="home-hero-visual-img"
-            />
+            <div className="home-hero-collage">
+              <VisualImage
+                pictureClassName="home-hero-main"
+                sources={getModuleVisualSources('health-skills')}
+                alt={getModuleVisualAlt('/health-skills', lang)}
+                width={1280}
+                height={720}
+                loading="eager"
+                decoding="async"
+                fetchPriority="high"
+                className="home-hero-visual-img"
+              />
+              <VisualImage
+                pictureClassName="home-hero-inset"
+                sources={getModuleVisualSources('tcm-prevention')}
+                alt={getModuleVisualAlt('/tcm-prevention', lang)}
+                width={640}
+                height={360}
+                loading="eager"
+                decoding="async"
+                className="home-hero-inset-img"
+              />
+            </div>
             <figcaption className="home-hero-visual-caption">
               {copy.heroCaption}
             </figcaption>

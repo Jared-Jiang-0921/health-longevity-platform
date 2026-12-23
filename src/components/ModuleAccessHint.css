@@ -1,32 +1,34 @@
 .module-access-hint {
   margin: var(--space-4) 0;
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px dashed var(--color-border);
-  background: var(--color-surface-hover);
+  padding: 1.25rem 1.3rem 1.15rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-border);
+  background:
+    linear-gradient(180deg, rgba(251, 248, 242, 0.96), rgba(243, 238, 228, 0.92));
+  box-shadow: var(--shadow-sm);
 }
 
 .module-access-hint-title {
   margin: 0 0 var(--space-2);
-  font-size: var(--font-size-lg);
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
   font-weight: 600;
-  color: var(--color-text);
+  color: var(--color-primary);
 }
 
 .module-access-hint-lead {
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
 .module-access-hint-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  gap: 0.55rem;
 }
 
 .module-access-hint-item {
@@ -34,16 +36,44 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.module-access-hint-item:first-child {
+  border-top: 0;
+  padding-top: 0;
 }
 
 .module-access-hint-desc {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .module-access-hint-actions {
   margin-top: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.module-access-hint-actions a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.38rem 0.8rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.module-access-hint-actions a:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-muted);
 }
 
 .module-access-hint--page-end {

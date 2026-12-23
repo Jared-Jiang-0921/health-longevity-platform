@@ -1,5 +1,10 @@
 .page-legal {
   max-width: 800px;
+  padding: 1.4rem 1.35rem 1.6rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 .page-legal .legal-meta {
@@ -9,8 +14,10 @@
 }
 
 .page-legal h1 {
+  font-family: var(--font-serif);
   font-size: 1.5rem;
   margin-bottom: 1rem;
+  color: var(--color-primary);
 }
 
 .page-legal .legal-lead {

@@ -41,7 +41,6 @@ export default function ModuleAccessHint({ moduleKey, className = '' }) {
         {isGuest ? (
           <>
             <Link to="/login">{ui.login}</Link>
-            <span className="page-sep"> · </span>
             <Link to="/register">{ui.register}</Link>
           </>
         ) : needsUpgrade ? (

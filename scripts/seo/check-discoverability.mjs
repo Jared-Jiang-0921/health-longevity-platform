@@ -371,7 +371,7 @@ expect(ico[0] === 0 && ico[1] === 0 && ico[2] === 1 && ico[3] === 0, 'favicon.ic
 const png = fs.readFileSync(new URL('../../public/favicon.png', import.meta.url))
 expect(png[0] === 0x89 && png[1] === 0x50, 'favicon.png is a png')
 const svg = fs.readFileSync(new URL('../../public/favicon.svg', import.meta.url), 'utf8')
-expect(svg.includes('<svg') && svg.includes('image'), 'favicon.svg embeds the logo')
+expect(svg.includes('<svg') && svg.includes('#1e3a2f') && svg.includes('#a6844a'), 'favicon.svg uses the site mark')
 
 const vercel = JSON.parse(fs.readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'))
 expect(JSON.stringify(vercel.rewrites) === JSON.stringify(spaRewriteRules()), 'vercel rewrites match the spa list')

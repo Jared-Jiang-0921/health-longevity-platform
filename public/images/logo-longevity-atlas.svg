@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 64" role="img" aria-label="长健星图 Longevity Atlas">
+  <rect width="280" height="64" fill="#f3eee4"/>
+  <rect x="4" y="8" width="48" height="48" rx="12" fill="#1e3a2f"/>
+  <circle cx="28" cy="32" r="15.2" fill="none" stroke="#a6844a" stroke-width="1.4"/>
+  <path d="M28 17.2 30.1 29.9 42.8 32 30.1 34.1 28 46.8 25.9 34.1 13.2 32 25.9 29.9 Z" fill="#f3eee4"/>
+  <circle cx="28" cy="32" r="2.1" fill="#a6844a"/>
+  <text x="64" y="30" fill="#1e3a2f" font-family="Songti SC, Noto Serif SC, serif" font-size="22" font-weight="700">长健星图</text>
+  <text x="64" y="50" fill="#a6844a" font-family="Georgia, serif" font-size="12" letter-spacing="1.4">Longevity Atlas</text>
+</svg>
