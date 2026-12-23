@@ -32,9 +32,9 @@
 }
 
 .risk-tab.is-active {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: #fff;
+  background: var(--color-primary-fill);
+  border-color: var(--color-primary-fill);
+  color: var(--color-text-inverse);
 }
 
 .risk-form,
@@ -217,7 +217,7 @@
 .risk-band-intermediate strong,
 .risk-band-moderate strong,
 .risk-band-overweight strong {
-  color: #b45309;
+  color: var(--color-warning);
 }
 
 .risk-band-low strong,

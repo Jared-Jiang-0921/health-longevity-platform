@@ -101,7 +101,7 @@ function evidenceNav(lang) {
   const items = ingredientEvidenceLinks(lang)
     .map((item) => `<li><a href="${escapeHtml(absoluteUrl(lang, item.path))}">${escapeHtml(item.label)}</a></li>`)
     .join('')
-  return `<nav><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(note)}</p><ul>${items}</ul></nav>`
+  return `<nav class="ingredient-evidence" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p>${escapeHtml(note)}</p><ul>${items}</ul></nav>`
 }
 
 function navLabel(routerPath, lang) {

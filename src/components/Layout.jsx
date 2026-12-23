@@ -1,15 +1,14 @@
+import { useEffect, useId, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useLocale } from '../context/LocaleContext'
 import { canAccess } from '../data/membership'
 import { SITE_LEGAL } from '../data/siteLegal'
 import { pathWithLocale } from '../lib/localePath'
-import { versionPublicImage } from '../lib/publicImageUrl'
+import BrandLogo from './BrandLogo'
 import CookieConsentBanner from './CookieConsentBanner'
 import SeoHead from './SeoHead'
 import './Layout.css'
-
-const LOGO_SRC = versionPublicImage('/images/logo-longevity-atlas.png')
 
 /** 顶栏主菜单：首页 + 六大模块（C 端） */
 const primaryNavItems = [
@@ -63,6 +62,8 @@ const I18N = {
     footerSale: '销售条款',
     footerHealthData: '健康信息与问卷说明',
     footerCookies: 'Cookie 与类似技术说明',
+    menuOpen: '打开菜单',
+    menuClose: '关闭菜单',
   },
   en: {
     login: 'Login',
@@ -90,6 +91,8 @@ const I18N = {
     footerSale: 'Terms of Sale',
     footerHealthData: 'Health Data Notice',
     footerCookies: 'Cookie Notice',
+    menuOpen: 'Open menu',
+    menuClose: 'Close menu',
   },
 }
 
@@ -99,9 +102,24 @@ export default function Layout({ children }) {
   const { lang, setLang } = useLocale()
   const t = I18N[lang] || I18N.zh
   const isHome = location.pathname === '/'
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuId = useId()
 
   // 顶栏与首页卡片对齐，始终展示模块入口；游客/等级不足由 ProtectedModule 在页内引导
   const visibleNavItems = primaryNavItems
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   const switchLang = (next) => {
     const url = pathWithLocale(next, location.pathname, location.search, location.hash)
@@ -116,37 +134,12 @@ export default function Layout({ children }) {
   return (
     <>
       <SeoHead />
-      <header className="site-header site-header--clinical">
+      <header className={`site-header site-header--clinical${menuOpen ? ' is-menu-open' : ''}`}>
         <div className="header-inner header-inner--clinical">
           <Link to="/" className="logo" aria-label={SITE_LEGAL.brandName}>
-            <span className="logo-wrap">
-              <img
-                src={LOGO_SRC}
-                alt=""
-                className="logo-img"
-                width={200}
-                height={48}
-                decoding="async"
-              />
-            </span>
+            <BrandLogo />
             <span className="logo-sr">{SITE_LEGAL.brandName}</span>
           </Link>
-          <nav className="nav nav--clinical" aria-label="Main">
-            {visibleNavItems.map(({ path, label, muted }) => {
-              const active =
-                location.pathname === path
-                || (path !== '/' && location.pathname.startsWith(path))
-              return (
-                <Link
-                  key={path}
-                  to={path}
-                  className={[active ? 'active' : '', muted ? 'nav-link--muted' : ''].filter(Boolean).join(' ')}
-                >
-                  {label[lang] || label.zh}
-                </Link>
-              )
-            })}
-          </nav>
           <div className="header-actions">
             <div className="header-lang" role="group" aria-label={t.language}>
               <select value={lang} onChange={(e) => switchLang(e.target.value)} aria-label={t.language}>
@@ -169,13 +162,42 @@ export default function Layout({ children }) {
                 </>
               )}
             </span>
+            <button
+              type="button"
+              className="nav-toggle"
+              aria-expanded={menuOpen}
+              aria-controls={menuId}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <span className="nav-toggle-bars" aria-hidden="true" />
+              <span className="logo-sr">{menuOpen ? t.menuClose : t.menuOpen}</span>
+            </button>
           </div>
+          <nav id={menuId} className="nav nav--clinical" aria-label="Main">
+            {visibleNavItems.map(({ path, label, muted }) => {
+              const active =
+                location.pathname === path
+                || (path !== '/' && location.pathname.startsWith(path))
+              return (
+                <Link
+                  key={path}
+                  to={path}
+                  className={[active ? 'active' : '', muted ? 'nav-link--muted' : ''].filter(Boolean).join(' ')}
+                >
+                  {label[lang] || label.zh}
+                </Link>
+              )
+            })}
+          </nav>
         </div>
       </header>
       <main className={`main${isHome ? ' main--home' : ''}`}>{children}</main>
       <footer className="site-footer site-footer--clinical">
         <div className="footer-inner footer-inner--clinical">
-          <p className="footer-disclaimer">{t.footerDisclaimer}</p>
+          <div className="footer-brand-row">
+            <BrandLogo />
+            <p className="footer-disclaimer">{t.footerDisclaimer}</p>
+          </div>
           <div className="footer-meta-row">
             <Link to="/disclaimer">{t.footerMethodology}</Link>
             <span className="footer-sep">·</span>
@@ -207,26 +229,28 @@ export default function Layout({ children }) {
               ))}
             </nav>
           ) : null}
-          <p className="footer-copy">© {SITE_LEGAL.brandName}</p>
-          <nav className="footer-legal" aria-label={t.legalAria}>
-            <Link to="/about">{t.footerAbout}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/faq">{t.footerFaq}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/methodology">{t.footerMethod}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/terms">{t.footerTerms}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/privacy">{t.footerPrivacy}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/disclaimer">{t.footerHealth}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/legal/sale">{t.footerSale}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/legal/health-data">{t.footerHealthData}</Link>
-            <span className="footer-sep">·</span>
-            <Link to="/legal/cookies">{t.footerCookies}</Link>
-          </nav>
+          <div className="footer-base">
+            <p className="footer-copy">© {SITE_LEGAL.brandName}</p>
+            <nav className="footer-legal" aria-label={t.legalAria}>
+              <Link to="/about">{t.footerAbout}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/faq">{t.footerFaq}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/methodology">{t.footerMethod}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/terms">{t.footerTerms}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/privacy">{t.footerPrivacy}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/disclaimer">{t.footerHealth}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/legal/sale">{t.footerSale}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/legal/health-data">{t.footerHealthData}</Link>
+              <span className="footer-sep">·</span>
+              <Link to="/legal/cookies">{t.footerCookies}</Link>
+            </nav>
+          </div>
         </div>
       </footer>
       <CookieConsentBanner />

@@ -110,57 +110,66 @@ export default function LongevityNewsArticle() {
 
   return (
     <article className="page-longevity-news ln-essay">
-      <p>
+      <p className="ln-essay-back">
         <Link to="/longevity-news">{copy.back}</Link>
       </p>
       {!card && ready ? <h1>{copy.missing}</h1> : null}
       {view ? (
         <>
-          <h1>{view.title}</h1>
-          {view.publishedAt ? <p><time dateTime={view.publishedAt}>{view.publishedAt}</time></p> : null}
-          {view.contentUpdated ? (
-            <p>{lang === 'zh' ? '说明更新' : 'Note updated'}：<time dateTime={view.contentUpdated}>{view.contentUpdated}</time></p>
-          ) : null}
+          <header className="ln-essay-header">
+            <h1>{view.title}</h1>
+            <div className="ln-essay-meta">
+              {view.publishedAt ? <p><time dateTime={view.publishedAt}>{view.publishedAt}</time></p> : null}
+              {view.contentUpdated ? (
+                <p>{lang === 'zh' ? '说明更新' : 'Note updated'}：<time dateTime={view.contentUpdated}>{view.contentUpdated}</time></p>
+              ) : null}
+            </div>
+          </header>
           {published ? (
             <>
-              {view.abstract ? <p>{view.abstract}</p> : null}
+              {view.abstract ? <p className="ln-essay-abstract">{view.abstract}</p> : null}
               {view.takeaways?.filter(Boolean).length && view.abstract !== view.takeaways.filter(Boolean).join(lang === 'en' ? ' ' : '；') ? (
-                <>
+                <section className="ln-essay-block">
                   <h2>{copy.takeaways}</h2>
                   <ul>
                     {view.takeaways.filter(Boolean).map((line) => <li key={line}>{line}</li>)}
                   </ul>
-                </>
+                </section>
               ) : null}
               {related.length ? (
-                <>
+                <section className="ln-essay-block ln-essay-related">
                   <h2>{lang === 'en' ? 'Related pages' : '相关页面'}</h2>
                   <ul>
                     {related.map((item) => (
                       <li key={item.path}><Link to={item.path}>{item.label}</Link></li>
                     ))}
                   </ul>
-                </>
+                </section>
               ) : null}
-              {view.sourceNote ? <p>{view.sourceNote}</p> : null}
+              {view.sourceNote ? <p className="ln-essay-note">{view.sourceNote}</p> : null}
               {view.url && /^https?:\/\//i.test(view.url) ? (
-                <p>{copy.source}：<a href={view.url}>{view.url}</a></p>
+                <p className="ln-essay-source">{copy.source}：<a href={view.url}>{view.url}</a></p>
               ) : null}
               {view.sourceLinks?.length ? (
-                <>
+                <section className="ln-essay-block">
                   <h2>{lang === 'zh' ? '原始文献' : 'Primary sources'}</h2>
                   <ul>
                     {view.sourceLinks.map((item) => (
                       <li key={item.url}><a href={item.url}>{item.label || item.url}</a></li>
                     ))}
                   </ul>
-                </>
+                </section>
               ) : null}
             </>
           ) : (
             <p>{lang === 'en' && view.zhOnly ? 'This item is in Chinese only.' : copy.missing}</p>
           )}
-          <p>{mod.caveatPhrase}</p>
+          <p className="ln-essay-caveat">{mod.caveatPhrase}</p>
+          <p className="ln-essay-more">
+            <Link to="/longevity-news">{copy.back}</Link>
+            <span aria-hidden="true"> · </span>
+            <Link to="/methodology">{lang === 'en' ? 'How evidence is checked' : '证据核对说明'}</Link>
+          </p>
         </>
       ) : null}
     </article>

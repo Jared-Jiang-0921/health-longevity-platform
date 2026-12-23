@@ -46,11 +46,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-ai-longevity-coach',
     aspectRatio: '16/9',
     alt: {
-      zh: '两位成人在家里的桌边交谈，桌上放着一本合上的空白笔记',
-      en: 'Two adults talking at a home table, with a closed blank notebook between them',
+      zh: '深海军蓝界面中的全息人体坐在评估席上，周围是抽象光环面板',
+      en: 'A holographic figure seated in an assessment interface on a deep navy background',
     },
     prompt:
-      'Documentary photo, two adults talking at a bright home table, one closed blank notebook, no text, no screens',
+      'Deep navy holographic consultation interface, seated digital twin, cyan and violet glow, no text, no logos',
   },
   'health-skills': {
     moduleId: 'health-skills',
@@ -58,11 +58,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-health-skills',
     aspectRatio: '16/9',
     alt: {
-      zh: '一位老人在林荫道上缓步行走',
-      en: 'An older adult walking at an easy pace on a tree-lined path',
+      zh: '深海军蓝界面中的全身全息图，周围是身体系统光点面板',
+      en: 'A full-body hologram on a deep navy interface with body-system panels',
     },
     prompt:
-      'Documentary photo, an older adult walking on a tree-lined morning path, no text, no logos',
+      'Deep navy holographic body-systems interface, cyan glow, no readable numbers, no logos',
   },
   'products-evidence': {
     moduleId: 'products',
@@ -70,11 +70,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-products-evidence',
     aspectRatio: '16/9',
     alt: {
-      zh: '三只没有标签的玻璃瓶、一本合上的笔记和一片绿叶',
-      en: 'Three unlabeled glass bottles, a closed notebook, and a green leaf',
+      zh: '深海军蓝界面中的全息人体与分子结构，旁边是抽象证据面板',
+      en: 'A holographic figure and molecular structure beside an abstract evidence panel on deep navy',
     },
     prompt:
-      'Still-life photo, three unlabeled amber bottles, a closed blank notebook, and a leaf, no text, no logos',
+      'Deep navy holographic molecule and evidence panel, cyan and violet glow, no doses, no logos',
   },
   'tcm-prevention': {
     moduleId: 'tcm-prevention',
@@ -82,11 +82,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-tcm-prevention',
     aspectRatio: '16/9',
     alt: {
-      zh: '窗边木桌上的青瓷茶杯、一束干草药和一片竹叶',
-      en: 'A celadon teacup, a bundle of dried herbs, and a bamboo leaf on a wooden table by a window',
+      zh: '深海军蓝界面中的全息人体，身上有经络光线，外围是四时圆环',
+      en: 'A holographic figure with meridian light paths and a seasonal ring on deep navy',
     },
     prompt:
-      'Still-life photo, celadon teacup, dried herbs, and a bamboo leaf by a lattice window, no text, no seals',
+      'Deep navy holographic figure with meridian pathways and a seasonal ring, no text, no seals',
   },
   'longevity-news': {
     moduleId: 'longevity-news',
@@ -94,11 +94,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-longevity-news',
     aspectRatio: '16/9',
     alt: {
-      zh: '一位老人坐在窗边，手里拿着一本合上的空白笔记',
-      en: 'An older adult by a window, holding a closed blank journal',
+      zh: '深海军蓝界面中的研究脉络光点和抽象图表面板',
+      en: 'A research network of glowing nodes and abstract chart panels on deep navy',
     },
     prompt:
-      'Documentary photo, an older adult by a bright window holding a closed blank journal, no readable text',
+      'Deep navy research timeline of glowing nodes, faint hologram, no readable titles, no logos',
   },
   'translation-opportunities': {
     moduleId: 'translation-opportunities',
@@ -106,11 +106,11 @@ export const MODULE_VISUAL_ASSETS = {
     image2Key: 'module-translation-opportunities',
     aspectRatio: '16/9',
     alt: {
-      zh: '阳光下的会议桌，上面是三本合上的空白笔记和一支铅笔',
-      en: 'A sunlit meeting table with three closed blank notebooks and a pencil',
+      zh: '深海军蓝界面中的产业数据光网，左侧是淡淡的全息人体轮廓',
+      en: 'An industry data network of light paths with a faint holographic outline on deep navy',
     },
     prompt:
-      'Photo of a quiet meeting table, three closed blank notebooks and one pencil, no writing, no people, no screens',
+      'Deep navy industry data network, faint holographic silhouette, no text, no logos',
   },
 }
 

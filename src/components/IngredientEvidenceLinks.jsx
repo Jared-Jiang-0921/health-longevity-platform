@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ingredientEvidenceLinks } from '../data/productsEvidenceLibraryI18n'
+import './IngredientEvidenceLinks.css'
 
 const COPY = {
   zh: {
@@ -16,7 +17,7 @@ export default function IngredientEvidenceLinks({ lang }) {
   const copy = COPY[lang] || COPY.zh
   const links = ingredientEvidenceLinks(lang)
   return (
-    <nav aria-label={copy.heading}>
+    <nav className="ingredient-evidence" aria-label={copy.heading}>
       <h2>{copy.heading}</h2>
       <p>{copy.note}</p>
       <ul>
