@@ -49,7 +49,7 @@
 
 .btn-modal.btn-register {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-text-inverse);
   border: none;
 }
 

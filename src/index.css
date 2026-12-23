@@ -12,12 +12,20 @@ body {
   overflow-x: hidden;
 }
 
+html {
+  color-scheme: dark;
+  background: var(--color-bg);
+}
+
 body {
   margin: 0;
   font-family: var(--font-sans);
   font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
-  background: var(--color-bg);
+  background:
+    radial-gradient(900px 420px at 86% -8%, rgba(62, 196, 230, 0.14), transparent 58%),
+    radial-gradient(720px 360px at 0% 18%, rgba(92, 84, 196, 0.1), transparent 55%),
+    var(--color-bg);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -32,6 +40,11 @@ a {
   color: var(--color-link);
   text-decoration: none;
   transition: color var(--transition-fast);
+}
+
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 1;
 }
 
 .seo-prerender {

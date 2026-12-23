@@ -131,7 +131,7 @@
 
 .account-totp-btn.primary {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-text-inverse);
   border-color: var(--color-primary);
 }
 
@@ -179,7 +179,7 @@
 
 .account-member-admin-mode.is-active {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-text-inverse);
   border-color: var(--color-primary);
 }
 
@@ -248,7 +248,7 @@
 }
 
 .account-member-admin-error {
-  color: #b42318;
+  color: var(--color-danger);
   font-size: 0.88rem;
 }
 
