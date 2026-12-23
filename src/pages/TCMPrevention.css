@@ -243,11 +243,11 @@
 .season-card[data-season="autumn"].content-card::before { background: #b45309; }
 .season-card[data-season="winter"].content-card::before { background: #1e4b7a; }
 .season-card[data-season="late-summer"].content-card::before { background: #92702a; }
-.season-card[data-season="spring"] .season-mark { color: #7dcea0; }
-.season-card[data-season="summer"] .season-mark { color: #f0a39a; }
+.season-card[data-season="spring"] .season-mark { color: #0f7a62; }
+.season-card[data-season="summer"] .season-mark { color: #b42318; }
 .season-card[data-season="autumn"] .season-mark { color: var(--color-warning); }
-.season-card[data-season="winter"] .season-mark { color: #8eb6e8; }
-.season-card[data-season="late-summer"] .season-mark { color: #e0c07a; }
+.season-card[data-season="winter"] .season-mark { color: #1d4e89; }
+.season-card[data-season="late-summer"] .season-mark { color: #8a5a00; }
 
 .constitution-card.is-reference {
   box-shadow: inset 3px 0 0 var(--color-primary);

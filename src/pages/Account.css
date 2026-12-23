@@ -130,9 +130,9 @@
 }
 
 .account-totp-btn.primary {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
-  border-color: var(--color-primary);
+  border-color: var(--color-primary-fill);
 }
 
 .account-totp-btn:disabled {
@@ -178,9 +178,9 @@
 }
 
 .account-member-admin-mode.is-active {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
-  border-color: var(--color-primary);
+  border-color: var(--color-primary-fill);
 }
 
 .account-member-admin-form,

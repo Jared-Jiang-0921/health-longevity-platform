@@ -312,14 +312,14 @@
   margin-top: 0.35rem;
   padding: 0.55rem 1.05rem;
   border-radius: var(--radius-full);
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse) !important;
   font-size: 0.88rem;
   font-weight: 600;
 }
 
 .ln-wechat:hover {
-  background: var(--color-primary-hover);
+  background: var(--color-primary-fill-hover);
   color: var(--color-text-inverse) !important;
 }
 

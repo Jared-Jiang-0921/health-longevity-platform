@@ -32,8 +32,8 @@
 }
 
 .risk-tab.is-active {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
+  background: var(--color-primary-fill);
+  border-color: var(--color-primary-fill);
   color: var(--color-text-inverse);
 }
 

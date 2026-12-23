@@ -1,82 +1,84 @@
 /**
  * Longevity Atlas — 全站 Design Tokens
- * 深海军蓝底 · 青色光效，与数字人首屏和模块封面同一套颜色
+ * 浅青白底 · 鲜亮青色点缀，数字人图和模块封面仍保持深色画面
  */
 :root {
   /* —— 品牌色 —— */
-  --brand-blue: #4fd8ee;
-  --brand-blue-dark: #86e8f6;
-  --brand-teal: #8fd4e4;
-  --brand-teal-dark: #b7e7f2;
-  --brand-green: #5ee0c0;
-  --brand-green-dark: #8aefd4;
+  --brand-blue: #0a7890;
+  --brand-blue-dark: #08657a;
+  --brand-teal: #0c7f9a;
+  --brand-teal-dark: #0a6b82;
+  --brand-green: #0f7a62;
+  --brand-green-dark: #0c6451;
 
   --gradient-brand: linear-gradient(
     90deg,
-    #1aa8c8 0%,
-    #5ee4f5 100%
+    #0a7890 0%,
+    #1ec8e6 100%
   );
   --gradient-brand-vertical: linear-gradient(
     165deg,
-    #1289a8 0%,
-    #4fd8ee 100%
+    #0a7890 0%,
+    #1ec8e6 100%
   );
   --gradient-brand-soft: linear-gradient(
     135deg,
-    rgba(79, 216, 238, 0.14) 0%,
-    rgba(8, 24, 40, 0.4) 100%
+    rgba(30, 200, 230, 0.16) 0%,
+    rgba(255, 255, 255, 0.7) 100%
   );
 
   /* —— 背景与表面 —— */
-  --color-bg: #04101c;
-  --color-bg-elevated: #081828;
-  --color-surface: #0b1d31;
-  --color-surface-hover: #12283f;
-  --color-surface-glass: rgba(8, 24, 40, 0.94);
-  --color-border: #1c3d5c;
-  --color-border-subtle: #16344f;
-  --color-border-focus: rgba(94, 228, 245, 0.72);
-  --color-brass: #8fd4e4;
+  --color-bg: #eef8fb;
+  --color-bg-elevated: #f7fcfe;
+  --color-surface: #ffffff;
+  --color-surface-hover: #e5f6fb;
+  --color-surface-glass: rgba(247, 252, 254, 0.94);
+  --color-border: #c5e4ee;
+  --color-border-subtle: #d7eef4;
+  --color-border-focus: rgba(10, 120, 144, 0.55);
+  --color-brass: #0c7f9a;
 
   /* —— 文字 —— */
-  --color-text: #e7f1f8;
-  --color-text-muted: #9bb0c2;
-  --color-text-secondary: #c5d5e2;
-  --color-text-faint: #8aa0b3;
-  --color-text-inverse: #041018;
+  --color-text: #12303c;
+  --color-text-muted: #4d6b78;
+  --color-text-secondary: #2c4a58;
+  --color-text-faint: #5f7d8a;
+  --color-text-inverse: #06303a;
 
   /* —— 交互 —— */
   --color-primary: var(--brand-blue);
   --color-primary-hover: var(--brand-blue-dark);
-  --color-primary-muted: rgba(79, 216, 238, 0.14);
+  --color-primary-fill: #1ec8e6;
+  --color-primary-fill-hover: #14b4d4;
+  --color-primary-muted: rgba(30, 200, 230, 0.16);
   --color-accent: var(--color-brass);
-  --color-accent-hover: #b7e7f2;
-  --color-accent-muted: rgba(143, 212, 228, 0.12);
-  --color-link: #7ee7f5;
-  --color-link-hover: #b7f4fb;
+  --color-accent-hover: #0a6b82;
+  --color-accent-muted: rgba(18, 180, 212, 0.14);
+  --color-link: #0a7890;
+  --color-link-hover: #08657a;
 
   /* —— 语义色 —— */
   --color-success: var(--brand-green);
-  --color-success-muted: rgba(94, 224, 192, 0.12);
-  --color-warning: #f0c36a;
-  --color-warning-muted: rgba(240, 195, 106, 0.14);
-  --color-danger: #fca5a5;
-  --color-danger-muted: rgba(252, 165, 165, 0.12);
+  --color-success-muted: rgba(15, 122, 98, 0.1);
+  --color-warning: #9a6700;
+  --color-warning-muted: rgba(245, 180, 40, 0.16);
+  --color-danger: #b42318;
+  --color-danger-muted: rgba(180, 35, 24, 0.08);
   --color-info: var(--brand-blue);
-  --color-info-muted: rgba(79, 216, 238, 0.1);
+  --color-info-muted: rgba(30, 200, 230, 0.12);
 
   /* —— 会员角标 —— */
-  --membership-standard-border: rgba(94, 224, 192, 0.4);
-  --membership-standard-text: #8fe8d4;
-  --membership-standard-bg: rgba(94, 224, 192, 0.1);
-  --membership-premium-border: rgba(240, 195, 106, 0.45);
-  --membership-premium-text: #f0c36a;
-  --membership-premium-bg: rgba(240, 195, 106, 0.12);
+  --membership-standard-border: rgba(15, 122, 98, 0.35);
+  --membership-standard-text: #0f7a62;
+  --membership-standard-bg: rgba(15, 122, 98, 0.08);
+  --membership-premium-border: rgba(154, 103, 0, 0.4);
+  --membership-premium-text: #9a6700;
+  --membership-premium-bg: rgba(245, 180, 40, 0.14);
 
-  /* —— 氛围（深底微光） —— */
-  --glow-blue: rgba(79, 216, 238, 0.14);
-  --glow-teal: rgba(94, 224, 192, 0.08);
-  --glow-green: rgba(79, 216, 238, 0.06);
+  /* —— 氛围（浅底微光） —— */
+  --glow-blue: rgba(30, 200, 230, 0.16);
+  --glow-teal: rgba(18, 180, 212, 0.1);
+  --glow-green: rgba(15, 122, 98, 0.06);
 
   /* —— 字体 —— */
   --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
@@ -117,12 +119,12 @@
   --radius-full: 9999px;
 
   /* —— 阴影 —— */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.32);
-  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.38);
-  --shadow-brand: 0 2px 16px rgba(79, 216, 238, 0.22);
-  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.18);
-  --shadow-card-hover: 0 8px 22px rgba(0, 0, 0, 0.34), 0 0 0 1px rgba(79, 216, 238, 0.12);
+  --shadow-sm: 0 1px 2px rgba(18, 72, 92, 0.06);
+  --shadow-md: 0 4px 12px rgba(18, 72, 92, 0.08);
+  --shadow-lg: 0 12px 32px rgba(18, 72, 92, 0.1);
+  --shadow-brand: 0 6px 16px rgba(30, 200, 230, 0.28);
+  --shadow-card: 0 1px 3px rgba(18, 72, 92, 0.06), 0 8px 20px rgba(18, 72, 92, 0.05);
+  --shadow-card-hover: 0 8px 22px rgba(18, 72, 92, 0.1), 0 0 0 1px rgba(30, 200, 230, 0.28);
 
   /* —— 动效 —— */
   --transition-fast: 150ms ease;

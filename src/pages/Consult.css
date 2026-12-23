@@ -148,7 +148,7 @@
 }
 
 .consult-mode-switch button.is-active {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
   font-weight: 600;
 }
@@ -583,7 +583,7 @@
 }
 
 .msg-bubble--user {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
   white-space: pre-wrap;
 }
@@ -840,11 +840,11 @@
   color: var(--color-primary);
 }
 
-.msg-followup-chip--western .msg-followup-cat { color: #93c5fd; }
-.msg-followup-chip--functional .msg-followup-cat { color: #6ee7b7; }
-.msg-followup-chip--longevity .msg-followup-cat { color: #c4b5fd; }
+.msg-followup-chip--western .msg-followup-cat { color: #1d4ed8; }
+.msg-followup-chip--functional .msg-followup-cat { color: #047857; }
+.msg-followup-chip--longevity .msg-followup-cat { color: #6d28d9; }
 .msg-followup-chip--tcm .msg-followup-cat { color: var(--color-warning); }
-.msg-followup-chip--related .msg-followup-cat { color: #fb7185; }
+.msg-followup-chip--related .msg-followup-cat { color: #be123c; }
 
 .msg-followup-chip:hover {
   border-color: var(--color-primary);
@@ -1034,7 +1034,7 @@
 }
 
 .chat-toggle.is-on .chat-toggle-track {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
 }
 
 .chat-toggle.is-on .chat-toggle-track::after {
@@ -1159,7 +1159,7 @@
 .chat-steps li.is-current {
   padding: 0.28rem 0.7rem;
   border-radius: 999px;
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
 }
 

@@ -13,7 +13,7 @@ body {
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
   background: var(--color-bg);
 }
 
@@ -23,8 +23,8 @@ body {
   font-size: var(--font-size-base);
   line-height: var(--line-height-normal);
   background:
-    radial-gradient(900px 420px at 86% -8%, rgba(62, 196, 230, 0.14), transparent 58%),
-    radial-gradient(720px 360px at 0% 18%, rgba(92, 84, 196, 0.1), transparent 55%),
+    radial-gradient(900px 420px at 86% -8%, rgba(30, 200, 230, 0.18), transparent 58%),
+    radial-gradient(720px 360px at 0% 18%, rgba(120, 214, 232, 0.16), transparent 55%),
     var(--color-bg);
   color: var(--color-text);
   -webkit-font-smoothing: antialiased;
@@ -101,7 +101,7 @@ a:hover {
   font-weight: var(--font-weight-semibold);
   font-size: var(--font-size-sm);
   color: var(--color-text-inverse);
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   border: none;
   border-radius: 12px;
   cursor: pointer;
@@ -110,7 +110,7 @@ a:hover {
 }
 
 .btn-primary:hover {
-  background: var(--color-primary-hover);
+  background: var(--color-primary-fill-hover);
   transform: translateY(-1px);
 }
 

@@ -52,12 +52,12 @@
 
 .content-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(79, 216, 238, 0.38);
+  border-color: rgba(30, 200, 230, 0.55);
   box-shadow: var(--shadow-card-hover);
 }
 
 .content-card:focus-within {
-  border-color: rgba(79, 216, 238, 0.38);
+  border-color: rgba(30, 200, 230, 0.55);
   box-shadow: var(--shadow-card-hover);
 }
 

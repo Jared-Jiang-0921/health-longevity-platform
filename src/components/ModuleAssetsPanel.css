@@ -67,7 +67,7 @@
   padding: 0.85rem 0.9rem;
   border: 1px solid color-mix(in srgb, var(--color-border) 82%, transparent);
   border-radius: 12px;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 82%, #12283f 18%), var(--color-surface));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-surface) 82%, #e5f6fb 18%), var(--color-surface));
 }
 
 .module-assets-head {

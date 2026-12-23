@@ -48,13 +48,13 @@
 }
 
 .btn-modal.btn-register {
-  background: var(--color-primary);
+  background: var(--color-primary-fill);
   color: var(--color-text-inverse);
   border: none;
 }
 
 .btn-modal.btn-register:hover {
-  background: var(--color-primary-hover);
+  background: var(--color-primary-fill-hover);
 }
 
 .btn-modal.btn-login {
